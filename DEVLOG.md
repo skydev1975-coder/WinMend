@@ -163,6 +163,14 @@ Tested on Linux in a safe demo mode (nothing runs, every screen is checked).
 - A normal web page with the same list: antiripple.github.io/winmend/. "Read it anywhere" now opens that page.
 - A "Windows repair failed" bar on Health check with the fix that works (reinstall Windows, keep my files). It only shows after WinMend has really seen that failure, so healthy PCs don't get a scary message.
 
+## 1.1.3: the Rescue USB starts WinMend by itself
+
+**What happened:** starting a PC from the Rescue USB led to "Choose your keyboard layout", then Troubleshoot, then Command Prompt, then typing a drive letter. Too many steps for someone whose PC won't start.
+
+**Fix:** "Add WinMend to the USB" now also edits the USB's own startup image (`sources\boot.wim`) with Windows' DISM tool. It adds a small start file that finds the WinMend Rescue menu on the USB and opens it. The original start file is kept as a backup, and if anything fails, the image is left unchanged. Only the USB is changed, never the PC. The menu has a new **W** option for Windows' own Recovery tools.
+
+**Tested:** the app and the USB step in demo mode, and the start files against a fake DISM. Not yet tested on a real boot.
+
 ---
 
 ## What the test PC taught us

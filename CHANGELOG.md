@@ -1,5 +1,11 @@
 # WinMend changelog
 
+## 1.1.3 (Dec 18, 2026)
+- The Rescue USB opens the WinMend Rescue menu by itself. No blue screens, no Command Prompt, no typing. Start the PC from the USB, wait about a minute, pick a number.
+- **Add WinMend to the USB** also sets the USB to start WinMend by itself (2 to 5 minutes). It only changes the USB, never this PC. Run it again on a USB you already made to update it.
+- New in the Rescue menu: **[W] Windows Recovery menu** opens Windows' own tools (System Restore, Startup Repair).
+- Not yet tested on a real PC boot. If the menu doesn't open by itself, the old way still works: Troubleshoot › Command Prompt › D:\rescue.
+
 ## 1.1.2 (Dec 18, 2026)
 - Update news: "Read it anywhere" now opens a normal web page with the update-bugs list (antiripple.github.io/winmend/), with Open in browser and Copy link. Before, it gave the RSS feed link, which browsers show as code.
 - The update-bugs list now works. The feed WinMend reads did not exist on the website before, so Check now never loaded any bugs.

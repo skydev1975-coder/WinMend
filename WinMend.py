@@ -10,7 +10,7 @@ import os, sys, json, time, queue, threading, subprocess, ctypes, datetime, re, 
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
-VERSION = "1.1.2"
+VERSION = "1.1.3"
 APP = "WinMend"
 
 # ---------- Support and links (shown in the app) ----------
@@ -123,6 +123,31 @@ def run(cmd, ps=False, on_line=None, timeout=None):
     code = p.wait()
     log(f"   exit {code}")
     return code, "\n".join(out)
+
+
+# Starts the WinMend Rescue menu right away when the PC boots from the Rescue USB
+# (replaces Windows Recovery's keyboard/Troubleshoot screens; [W] in the menu still opens them).
+USB_BOOT_CMD = r"""@echo off
+title WinMend Rescue
+color 0A
+echo.
+echo   Starting WinMend Rescue...
+if exist %WINDIR%\System32\wpeinit.exe wpeinit
+set "U="
+for %%d in (C D E F G H I J K L M N O P Q R S T U V W Y Z) do if not defined U if exist %%d:\rescue.cmd if exist %%d:\WinMend\WinMend.py set "U=%%d"
+if not defined U for %%d in (C D E F G H I J K L M N O P Q R S T U V W Y Z) do if not defined U if exist %%d:\rescue.cmd set "U=%%d"
+if defined U (
+  cd /d %U%:\
+  call %U%:\rescue.cmd
+) else (
+  echo   WinMend Rescue was not found on the USB. Opening Windows Recovery instead.
+  if exist X:\sources\recovery\recenv.exe X:\sources\recovery\recenv.exe
+)
+echo.
+echo   Type  rescue  and press Enter to open the WinMend menu again.
+echo   Type  exit  and press Enter to restart the PC.
+"""
+USB_BOOT_INI = "[LaunchApps]\r\n%WINDIR%\\System32\\cmd.exe, /k %WINDIR%\\System32\\WinMendBoot.cmd\r\n"
 
 
 def ps_json(script, demo=None):
@@ -539,6 +564,55 @@ def ago(dt):
 # =====================================================================
 # Job: runs steps one by one, shown in the Activity panel beside the main window
 # =====================================================================
+def usb_boot_to_winmend(root, on_line):
+    """Edit the Rescue USB's startup image (sources\boot.wim) so it opens the WinMend menu by itself."""
+    if DEMO:
+        on_line("[demo] dism /Mount-Image … add WinMendBoot.cmd + winpeshl.ini … dism /Unmount-Image /Commit")
+        time.sleep(0.4)
+        return True, "The USB opens WinMend by itself"
+    wim = os.path.join(root, "sources", "boot.wim")
+    if not os.path.exists(wim):
+        return False, "No Windows Recovery on this stick. Click Make Rescue USB first."
+    mnt = os.path.join(os.environ.get("TEMP") or HERE, "WinMendMount")
+    def quiet(line):
+        # Skip DISM's [=====  40%  ] progress bars, keep the real messages
+        if not line.startswith("["):
+            on_line(line)
+    run("dism /Cleanup-Mountpoints")
+    if os.path.isdir(mnt):
+        run(f'dism /Unmount-Image /MountDir:"{mnt}" /Discard')
+        shutil.rmtree(mnt, ignore_errors=True)
+    os.makedirs(mnt, exist_ok=True)
+    on_line("Opening the USB's startup image. This takes a few minutes…")
+    code, _ = run(f'dism /Mount-Image /ImageFile:"{wim}" /Index:1 /MountDir:"{mnt}"', on_line=quiet)
+    if code:
+        run(f'dism /Unmount-Image /MountDir:"{mnt}" /Discard')
+        shutil.rmtree(mnt, ignore_errors=True)
+        return False, f"Couldn't open the USB's startup image (error {code & 0xFFFFFFFF:#x})"
+    try:
+        s32 = os.path.join(mnt, "Windows", "System32")
+        ini, bak = os.path.join(s32, "winpeshl.ini"), os.path.join(s32, "winpeshl.winmend-backup.ini")
+        if os.path.exists(ini) and not os.path.exists(bak):
+            shutil.copy(ini, bak)
+        with open(os.path.join(s32, "WinMendBoot.cmd"), "w", encoding="ascii", newline="\r\n") as fh:
+            fh.write(USB_BOOT_CMD)
+        with open(ini, "w", encoding="ascii", newline="") as fh:
+            fh.write(USB_BOOT_INI)
+        on_line("Added the WinMend start-up to the USB.")
+    except Exception as e:
+        run(f'dism /Unmount-Image /MountDir:"{mnt}" /Discard')
+        shutil.rmtree(mnt, ignore_errors=True)
+        return False, f"Couldn't change the startup image: {e}"
+    on_line("Saving the USB's startup image. Don't unplug the stick…")
+    code, _ = run(f'dism /Unmount-Image /MountDir:"{mnt}" /Commit', on_line=quiet)
+    if code:
+        run(f'dism /Unmount-Image /MountDir:"{mnt}" /Discard')
+        shutil.rmtree(mnt, ignore_errors=True)
+        return False, f"Couldn't save the USB's startup image (error {code & 0xFFFFFFFF:#x})"
+    shutil.rmtree(mnt, ignore_errors=True)
+    return True, "The USB opens WinMend by itself"
+
+
 class Job:
     """steps: list of (plain name, one-line description, action)
     action is ("ps", cmd) / ("cmd", cmd) / a Python function(on_line) -> (ok, note)."""
@@ -2239,23 +2313,24 @@ $o"""
         o.pack(fill="x")
         for n, t, l in [("1", "Plug in a USB stick", "16 GB or bigger. Everything on it will be erased."),
                         ("2", "Click Make Rescue USB", "Windows' own Recovery Drive tool opens. Follow its steps, then WinMend adds itself to the stick."),
-                        ("3", "Start the broken PC from the USB", "Turn it on and tap the boot menu key (often F12, F11, Esc or F9). Pick the USB.")]:
+                        ("3", "Start the broken PC from the USB", "Turn it on and tap the boot menu key (often F12, F11, Esc or F9). Pick the USB. "
+                              "After about a minute, the WinMend Rescue menu opens by itself.")]:
             r = tk.Frame(c, bg=CARD, pady=6)
             r.pack(fill="x")
             lbl(r, n, 13, ACC, bold=True, width=3).pack(side="left", anchor="n")
             m = tk.Frame(r, bg=CARD)
             m.pack(side="left")
             lbl(m, t, 11, bold=True).pack(anchor="w")
-            lbl(m, l, 9, SUB).pack(anchor="w")
+            lbl(m, l, 9, SUB, wrap=760).pack(anchor="w")
         btn(c, "Make Rescue USB", self.make_usb, "primary", size=12, pady=10,
             tip="Opens Windows' Recovery Drive maker. When it's done, pick the stick and WinMend copies its rescue menu onto it.").pack(fill="x", pady=(12, 0))
         btn(c, "Already have a recovery USB? Add WinMend to it", self.add_to_usb, "link", bg=CARD, padx=0).pack(anchor="w", pady=(8, 0))
         self.cmdline(c, "RecoveryDrive.exe · then copies WinMend\\rescue.cmd + WinMend.py to the stick")
         self.section(p, "On the broken PC")
-        lbl(p, "Start from the USB › pick your language › Troubleshoot › Command Prompt. Then type:", 10).pack(anchor="w")
-        lbl(p, "   D:\\rescue", 12, ACC, mono=True).pack(anchor="w", pady=4)
-        lbl(p, "(If D: isn't the USB, try E: or F:.) The WinMend Rescue menu finds Windows by itself and offers:\n"
-               "auto-repair startup · undo stuck updates · repair system files · check the disk · rebuild boot files · show why it failed · unlock BitLocker.",
+        lbl(p, "Start from the USB. About a minute later, the WinMend Rescue menu opens by itself. Type a number and press Enter.", 10, wrap=760).pack(anchor="w")
+        lbl(p, "It finds Windows by itself and offers:\n"
+               "auto-repair startup · undo stuck updates · repair system files · check the disk · rebuild boot files · show why it failed · unlock BitLocker. "
+               "Press W for Windows' own Recovery menu.",
             9, SUB, wrap=760).pack(anchor="w")
         o, c = card(p, "#2a2213", "#5a4620")
         o.pack(fill="x", pady=14)
@@ -2288,7 +2363,9 @@ $o"""
             shutil.copy(os.path.join(HERE, "rescue.cmd"), os.path.join(root, "rescue.cmd"))
             on_line(f"Copied rescue.cmd and WinMend to {root}")
             return True, "Added"
-        self.job("Add WinMend to the USB", [("Copy the rescue menu", "rescue.cmd goes to the top of the stick.", f)])
+        self.job("Add WinMend to the USB", [("Copy the rescue menu", "rescue.cmd goes to the top of the stick.", f),
+                                            ("Make the USB open WinMend by itself", "No blue screens or typing. Takes 2 to 5 minutes.",
+                                             lambda on_line: usb_boot_to_winmend(root, on_line))])
 
     # ----- Go back in time -----
     def page_restore(self, p):

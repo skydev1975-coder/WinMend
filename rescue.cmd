@@ -35,6 +35,7 @@ echo   [6] Show why it failed
 echo   [7] Unlock a BitLocker drive
 echo   [8] Copy my files to this USB
 echo   [9] Restart the PC
+echo   [W] Windows Recovery menu  (System Restore, Startup Repair)
 echo   [0] Exit to Command Prompt
 echo.
 echo   Support WinMend:  buymeacoffee.com/skydev1975n
@@ -44,6 +45,7 @@ set /p "c=  Type a number and press Enter (Enter alone = 1): "
 if "%c%"=="" set "c=1"
 if "%c%"=="0" exit /b
 if "%c%"=="9" wpeutil reboot & exit /b
+if /i "%c%"=="W" goto winre
 if "%c%"=="7" goto unlock
 if not defined WIN (echo. & echo   Windows not found. Unlock the drive first [7]. & pause & goto menu)
 if "%c%"=="1" goto auto
@@ -162,3 +164,13 @@ echo   Repairing system files on %WIN%: (15-30 minutes) ...
 echo [%date% %time%] sfc offline %WIN%: >> "%LOGF%"
 sfc /scannow /offbootdir=%WIN%:\ /offwindir=%WIN%:\Windows
 exit /b
+
+:winre
+if exist X:\sources\recovery\recenv.exe (
+  X:\sources\recovery\recenv.exe
+) else (
+  echo.
+  echo   The Windows Recovery menu is not on this USB.
+  pause
+)
+goto menu

@@ -52,9 +52,11 @@ The WinMend icon by the clock has quick fixes too: right-click it.
 
 On a working PC: **Rescue USB › Make Rescue USB**, then **Add WinMend to it**.
 
-On the broken PC: start from the USB › Troubleshoot › Command Prompt, then type `D:\rescue` (or `E:\rescue`). The WinMend Rescue menu finds Windows by itself and can:
+On the broken PC: start from the USB (tap the boot menu key, often F12, F11, Esc or F9, and pick the USB). After about a minute, the WinMend Rescue menu opens by itself. It finds Windows by itself and can:
 
-auto-repair startup · undo stuck updates · repair system files · check the disk · rebuild boot files · show why it failed · unlock BitLocker · copy your files to the USB
+auto-repair startup · undo stuck updates · repair system files · check the disk · rebuild boot files · show why it failed · unlock BitLocker · copy your files to the USB · open Windows' own Recovery menu (W)
+
+If the menu doesn't open by itself (a USB made with an older WinMend): Troubleshoot › Command Prompt, then type `D:\rescue` (or `E:\rescue`).
 
 ## Is it safe?
 
@@ -85,6 +87,7 @@ Nothing runs until you click a button. Every command below is written to the Rep
 | Zero AI | Sets Microsoft's own policy values for Copilot, Recall, Click to Do and AI in apps; removes the Copilot app | Undo settings button (old values are saved in `undo.json`) |
 | BitLocker: stop auto-encryption | `PreventDeviceEncryption = 1` | Undo settings button |
 | Safe Mode, Basic display, Startup menu | `bcdedit` plus a one-time RunOnce entry that switches it back after one restart | Automatic, or Cancel restart in the tray |
+| Add WinMend to the USB | Copies WinMend to the USB, then edits only the USB's startup image (`sources\boot.wim`) with `dism` so it opens the WinMend menu. The old start file is kept as `winpeshl.winmend-backup.ini` | Make the USB again with Windows' Recovery Drive tool |
 | Windows Recovery, BIOS | `reagentc /enable`, `shutdown /r /o` or `/fw` | Nothing to undo: a normal restart |
 | Network, printer, sound, Bluetooth fixes | `netsh winsock reset`, clears the print queue, restarts the service | Nothing to undo: services restart normally |
 | Turn off the old disc driver | `sc config PxHlpa64 start= disabled` (Microsoft known issue) | `sc config PxHlpa64 start= system` |
