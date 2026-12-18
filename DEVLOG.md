@@ -194,6 +194,8 @@ The same test found one more bug: option 7 (Unlock a BitLocker drive) stopped wi
 
 Auto-repair on the MSI (which runs Windows 10, build 19045): "Rebuild boot files" now works ("Boot files successfully created"). DISM warned that its scratch space might be too small, because Recovery runs from a small memory drive. Fix: `/ScratchDir` on the PC's own drive.
 
+When option 7 hit the findstr error, the whole menu ended and left a bare `X:\Windows\System32>` prompt. A normal user would be lost there. Fix: the menu now runs in its own process, and the start file reopens it whenever it stops. Only option 0 leaves it on purpose.
+
 ---
 
 ## What the test PC taught us

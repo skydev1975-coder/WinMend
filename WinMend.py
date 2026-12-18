@@ -134,7 +134,20 @@ echo.
 echo   Starting WinMend Rescue...
 if exist %WINDIR%\System32\wpeinit.exe wpeinit
 rem The menu is inside the stick's startup image (X:), so it starts on any PC, whatever drive letter the stick gets.
-call %WINDIR%\System32\rescue.cmd
+rem It runs in its own window process: if anything in it stops, the menu simply opens again. Only option 0 leaves it.
+set /a N=0
+:again
+if exist X:\WinMend.exit del X:\WinMend.exit
+cmd /c "%WINDIR%\System32\rescue.cmd"
+if exist X:\WinMend.exit goto prompt
+set /a N+=1
+if %N% GEQ 5 goto prompt
+cls
+echo.
+echo   Something stopped the menu. Opening it again...
+ping -n 3 127.0.0.1 >nul 2>&1
+goto again
+:prompt
 echo.
 echo   Type  rescue  and press Enter to open the WinMend menu again.
 echo   Type  exit  and press Enter to restart the PC.

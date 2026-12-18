@@ -41,7 +41,7 @@ echo.
 set "c="
 set /p "c=  Type a number and press Enter (Enter alone = 1): "
 if "%c%"=="" set "c=1"
-if "%c%"=="0" exit /b
+if "%c%"=="0" (echo.>X:\WinMend.exit 2>nul & exit /b)
 if "%c%"=="9" wpeutil reboot & exit /b
 if /i "%c%"=="W" goto winre
 if "%c%"=="7" goto unlock
