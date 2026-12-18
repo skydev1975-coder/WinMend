@@ -647,16 +647,29 @@ def make_rescue_wallpaper(s32, on_line):
         except Exception:
             font = ImageFont.load_default()
         d.text((60, 990), "WinMend Rescue", fill=ACC, font=font)
-        for name in ("winpe.jpg", "winre.jpg"):
-            f = os.path.join(s32, name)
-            if os.path.exists(f):
-                bak = f + ".winmend-backup"
-                if not os.path.exists(bak):
-                    shutil.copy(f, bak)
-                img.save(f, "JPEG", quality=92)
-                on_line("Set the WinMend background: " + name)
     except Exception as e:
         on_line(f"Background not changed ({e}). The menu works the same.")
+        return
+    for name in ("winpe.jpg", "winre.jpg"):
+        f = os.path.join(s32, name)
+        if not os.path.exists(f):
+            continue
+        try:
+            bak = f + ".winmend-backup"
+            if not os.path.exists(bak):
+                shutil.copy(f, bak)
+            try:
+                img.save(f, "JPEG", quality=92)
+            except PermissionError:
+                # Windows protects some files inside the image (owned by TrustedInstaller).
+                # Take ownership for the Administrators group, allow full control, then try again.
+                run(f'takeown /f "{f}" /a')
+                run(f'icacls "{f}" /grant *S-1-5-32-544:F')
+                run(f'attrib -r -s -h "{f}"')
+                img.save(f, "JPEG", quality=92)
+            on_line("Set the WinMend background: " + name)
+        except Exception as e:
+            on_line(f"Background {name} not changed ({e}). The menu works the same.")
 
 
 def add_winmend_to_wim(wim, on_line):

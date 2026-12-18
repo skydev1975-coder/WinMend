@@ -7,6 +7,7 @@
 - "Copy my files to this USB" (8) checks the space first. If your files don't fit on the stick, it says how much they need, lists the other drives with their free space, and lets you pick a bigger USB drive or an external disk.
 - While option 8 copies, the screen says how to stop it (Ctrl+C, then Y) and that what is already copied stays saved.
 - "Copy my files to this USB" (8) is quiet now: one line per folder ("Saving sky\Documents ...") and one Done line, instead of pages of copy-tool reports. It also skips Windows' empty system folders (Public, Default).
+- Fixed: the dark background only reached one of the two background files (Windows protects winre.jpg inside the image). WinMend now takes ownership of it first, the same way you would by hand.
 - The Rescue menu can't vanish anymore: if anything in it stops, it opens again by itself. Only 0 (Exit to Command Prompt) leaves the menu, and then it says how to get back (type rescue).
 - Fixed: "Unlock a BitLocker drive" (7) and "Show why it failed" (6) in the Rescue menu used findstr, which Windows Recovery doesn't have. They now filter the text themselves. "Copy my files" uses xcopy if robocopy is missing.
 - Rescue menu: "Undo stuck updates" gives DISM working space on the PC's own drive, so it no longer warns that "the scratch directory size might be insufficient".
