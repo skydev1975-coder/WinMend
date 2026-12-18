@@ -171,6 +171,14 @@ Tested on Linux in a safe demo mode (nothing runs, every screen is checked).
 
 **Tested:** the app and the USB step in demo mode, and the start files against a fake DISM. Not yet tested on a real boot.
 
+## 1.1.4: the Rescue USB that had no WinMend on it
+
+**What happened:** the tester booted the Rescue USB on a desktop and a laptop. Both showed Windows' blue "Choose your keyboard layout" screen. In the USB's Command Prompt, `dir` showed only `EFI` and `sources`: no `rescue.cmd`, no `WinMend` folder.
+
+**Why:** the Repair log showed "Make Rescue USB" started Windows' Recovery Drive tool 6 times, but "Add WinMend to the USB" never ran. The button only opened Windows' tool and showed a short message to click a second link afterward. Easy to miss, and nothing checked it.
+
+**Fix:** one button does the whole job, shown step by step in the Activity panel: Windows makes the stick, WinMend waits until the tool is closed, finds the stick by itself (a USB drive with `EFI` and `sources\boot.wim`), copies itself, checks the files are there, and sets the stick to open WinMend by itself. If no stick is found, it says so.
+
 ---
 
 ## What the test PC taught us
@@ -183,3 +191,4 @@ Tested on Linux in a safe demo mode (nothing runs, every screen is checked).
 6. **Test on real screens.** High-DPI and TV setups need scaled sizes and a text size control.
 7. **One button should mean one clear thing.** The button must say what it will do, and do only what the user needs. After a fix, show the result.
 8. **Ship what the app links to.** A link in the app is part of the app. Check it works before release.
+9. **Don't make the user remember step two.** If a job needs two steps, the button does both and checks the result.

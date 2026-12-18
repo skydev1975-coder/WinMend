@@ -1,5 +1,10 @@
 # WinMend changelog
 
+## 1.1.4 (Dec 18, 2026)
+- Fixed: the Rescue USB never got WinMend on it. "Make Rescue USB" only opened Windows' Recovery Drive tool, and the user had to notice a short message and click "Add WinMend to it" afterward. On the test PC that step never ran, so the stick booted to Windows' blue keyboard screen with no WinMend on it.
+- Now one button does it all: Windows makes the stick, WinMend waits until it closes, finds the stick by itself, copies WinMend to it, checks the files are really there, and sets it to open WinMend by itself.
+- "Add WinMend to it" also finds the recovery stick by itself. It only asks when there is more than one or none.
+
 ## 1.1.3 (Dec 18, 2026)
 - The Rescue USB opens the WinMend Rescue menu by itself. No blue screens, no Command Prompt, no typing. Start the PC from the USB, wait about a minute, pick a number.
 - **Add WinMend to the USB** also sets the USB to start WinMend by itself (2 to 5 minutes). It only changes the USB, never this PC. Run it again on a USB you already made to update it.

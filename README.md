@@ -50,7 +50,7 @@ The WinMend icon by the clock has quick fixes too: right-click it.
 
 ## PC won't start?
 
-On a working PC: **Rescue USB › Make Rescue USB**, then **Add WinMend to it**.
+On a working PC: **Rescue USB › Make Rescue USB**. Follow the steps in Windows' Recovery Drive window. When it closes, WinMend adds itself to the stick by itself.
 
 On the broken PC: start from the USB (tap the boot menu key, often F12, F11, Esc or F9, and pick the USB). After about a minute, the WinMend Rescue menu opens by itself. It finds Windows by itself and can:
 

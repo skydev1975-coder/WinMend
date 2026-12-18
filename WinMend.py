@@ -10,7 +10,7 @@ import os, sys, json, time, queue, threading, subprocess, ctypes, datetime, re, 
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
-VERSION = "1.1.3"
+VERSION = "1.1.4"
 APP = "WinMend"
 
 # ---------- Support and links (shown in the app) ----------
@@ -564,6 +564,53 @@ def ago(dt):
 # =====================================================================
 # Job: runs steps one by one, shown in the Activity panel beside the main window
 # =====================================================================
+def recovery_sticks():
+    """USB drives made by Windows' Recovery Drive tool: they have sources\\boot.wim and EFI at the top.
+    Returns [(root, boot_wim_mtime, label)], newest first."""
+    found = []
+    if DEMO:
+        return found
+    for letter in "DEFGHIJKLMNOPQRSTUVWYZ":
+        root = letter + ":\\"
+        wim = os.path.join(root, "sources", "boot.wim")
+        try:
+            kind = ctypes.windll.kernel32.GetDriveTypeW(root)       # 2 = removable, 3 = fixed (some fast USB sticks)
+            if kind not in (2, 3) or root[0].upper() == (os.environ.get("SystemDrive") or "C:")[0].upper():
+                continue
+            if not (os.path.exists(wim) and os.path.isdir(os.path.join(root, "EFI"))):
+                continue
+            buf = ctypes.create_unicode_buffer(64)
+            ctypes.windll.kernel32.GetVolumeInformationW(root, buf, 64, None, None, None, None, 0)
+            if kind == 3 and buf.value.upper() != "RECOVERY":
+                continue
+            found.append((root, os.path.getmtime(wim), buf.value))
+        except Exception:
+            pass
+    return sorted(found, key=lambda x: -x[1])
+
+
+def recovery_drive_open():
+    try:
+        out = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, text=True, creationflags=NOWIN, timeout=15).stdout.lower()
+        return '"recoverydrive.exe"' in out
+    except Exception:
+        return False
+
+
+def copy_winmend_to(root, on_line):
+    """Put rescue.cmd and the WinMend folder at the top of the stick, then check they are really there."""
+    tgt = os.path.join(root, "WinMend")
+    os.makedirs(tgt, exist_ok=True)
+    for n in ("WinMend.py", "WinMend.bat", "WinMend.ico", "WinMend.png", "README.md"):
+        src = os.path.join(HERE, n)
+        if os.path.exists(src):
+            shutil.copy(src, tgt)
+    shutil.copy(os.path.join(HERE, "rescue.cmd"), os.path.join(root, "rescue.cmd"))
+    ok = os.path.exists(os.path.join(root, "rescue.cmd")) and os.path.exists(os.path.join(tgt, "WinMend.py"))
+    on_line(f"{root}rescue.cmd and {root}WinMend\\ are on the stick" if ok else f"The files did not appear on {root}")
+    return ok, ("Added to " + root) if ok else "Copy failed"
+
+
 def usb_boot_to_winmend(root, on_line):
     """Edit the Rescue USB's startup image (sources\boot.wim) so it opens the WinMend menu by itself."""
     if DEMO:
@@ -2312,7 +2359,7 @@ $o"""
         o, c = card(p)
         o.pack(fill="x")
         for n, t, l in [("1", "Plug in a USB stick", "16 GB or bigger. Everything on it will be erased."),
-                        ("2", "Click Make Rescue USB", "Windows' own Recovery Drive tool opens. Follow its steps, then WinMend adds itself to the stick."),
+                        ("2", "Click Make Rescue USB", "Windows' Recovery Drive tool opens. Follow its steps. When it closes, WinMend adds itself to the stick by itself. Keep WinMend open."),
                         ("3", "Start the broken PC from the USB", "Turn it on and tap the boot menu key (often F12, F11, Esc or F9). Pick the USB. "
                               "After about a minute, the WinMend Rescue menu opens by itself.")]:
             r = tk.Frame(c, bg=CARD, pady=6)
@@ -2345,27 +2392,68 @@ $o"""
                  [lambda f: btn(f, "Open", lambda: self.show("bitlocker"), "normal", size=9, pady=4)])
 
     def make_usb(self):
-        run("start RecoveryDrive.exe")
-        self.toast("Follow Windows' Recovery Drive steps. Then click 'Add WinMend to it'.", 8000)
+        """One button: Windows makes the recovery stick, then WinMend adds itself to it. No folder picking."""
+        before = {r: m for r, m, _ in recovery_sticks()}
+        t0 = time.time()
+        found = {}
+
+        def make(on_line):
+            on_line("Windows' Recovery Drive window is open. Follow its steps and click Create. Leave WinMend open.")
+            run("start /wait RecoveryDrive.exe")
+            # Recovery Drive can hand off to a second copy of itself: wait until every copy is closed
+            for _ in range(2880):
+                if DEMO or not recovery_drive_open():
+                    break
+                time.sleep(5)
+            return True, "Windows finished"
+
+        def find(on_line):
+            if DEMO:
+                found["root"] = "E:\\"
+                return True, "Found E:\\ (RECOVERY)"
+            sticks = recovery_sticks()
+            new = [x for x in sticks if x[1] > t0 - 60 or before.get(x[0]) != x[1]]
+            pick = (new or sticks or [None])[0]
+            if not pick:
+                return False, "No recovery stick found. Did Windows finish making it? Then use 'Add WinMend to it'."
+            found["root"] = pick[0]
+            return True, f"Found {pick[0]} ({pick[2] or 'no name'})"
+
+        def copy(on_line):
+            if "root" not in found:
+                return False, "Skipped: no stick"
+            if DEMO:
+                on_line("[demo] copy rescue.cmd and WinMend\\ to " + found["root"])
+                return True, "Added"
+            return copy_winmend_to(found["root"], on_line)
+
+        def boot(on_line):
+            if "root" not in found:
+                return False, "Skipped: no stick"
+            return usb_boot_to_winmend(found["root"], on_line)
+
+        self.job("Make Rescue USB", [
+            ("Make the recovery stick", "Windows' own tool. Follow its steps. 10 to 30 minutes.", make),
+            ("Find the stick", "WinMend finds the stick Windows just made.", find),
+            ("Add WinMend to the stick", "rescue.cmd and the WinMend folder go to the top of the stick.", copy),
+            ("Make the stick open WinMend by itself", "No blue screens or typing. Takes 2 to 5 minutes.", boot)],
+            done_note="To test it: restart, tap the boot menu key and pick the USB.")
 
     def add_to_usb(self):
-        d = filedialog.askdirectory(title="Pick the USB stick", parent=self.root)
-        if not d:
-            return
-        root = os.path.splitdrive(d)[0] + "\\" if IS_WIN else d
-        def f(on_line):
-            tgt = os.path.join(root, "WinMend")
-            os.makedirs(tgt, exist_ok=True)
-            for n in ("WinMend.py", "WinMend.bat", "WinMend.ico", "WinMend.png", "README.md"):
-                src = os.path.join(HERE, n)
-                if os.path.exists(src):
-                    shutil.copy(src, tgt)
-            shutil.copy(os.path.join(HERE, "rescue.cmd"), os.path.join(root, "rescue.cmd"))
-            on_line(f"Copied rescue.cmd and WinMend to {root}")
-            return True, "Added"
-        self.job("Add WinMend to the USB", [("Copy the rescue menu", "rescue.cmd goes to the top of the stick.", f),
-                                            ("Make the USB open WinMend by itself", "No blue screens or typing. Takes 2 to 5 minutes.",
-                                             lambda on_line: usb_boot_to_winmend(root, on_line))])
+        """For a recovery stick made earlier. Finds it by itself; asks only if there is more than one or none."""
+        sticks = recovery_sticks()
+        if len(sticks) == 1:
+            root = sticks[0][0]
+        else:
+            d = filedialog.askdirectory(title="Pick the recovery USB stick (the drive named RECOVERY)", parent=self.root)
+            if not d:
+                return
+            root = os.path.splitdrive(d)[0] + "\\" if IS_WIN else d
+        self.job("Add WinMend to the USB", [
+            ("Add WinMend to the stick", "rescue.cmd and the WinMend folder go to the top of " + root, lambda on_line: copy_winmend_to(root, on_line)),
+            ("Make the stick open WinMend by itself", "No blue screens or typing. Takes 2 to 5 minutes.",
+             lambda on_line: usb_boot_to_winmend(root, on_line))],
+            done_note="To test it: restart, tap the boot menu key and pick the USB.")
 
     # ----- Go back in time -----
     def page_restore(self, p):
