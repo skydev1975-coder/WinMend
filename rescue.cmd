@@ -171,6 +171,7 @@ echo.
 echo   Your files need about %NEED% MB. Drive %TO% has %FREE% MB free.
 echo   Saving Desktop, Documents and Pictures to drive %TO%
 echo   This can take a while if there are many files. Please wait...
+echo   To stop the copy: press Ctrl+C, then Y. What is already copied stays on drive %TO%
 echo.
 for /d %%u in ("%WIN%:\Users\*") do (
   if /i not "%%~nxu"=="Public" if /i not "%%~nxu"=="Default" if /i not "%%~nxu"=="Default User" if /i not "%%~nxu"=="All Users" (

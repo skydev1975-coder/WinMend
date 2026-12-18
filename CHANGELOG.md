@@ -5,6 +5,7 @@
 - The stick opens WinMend on any PC (tested on a desktop and an MSI laptop): the WinMend menu is stored inside the stick's startup image, so it never has to search for the stick. On an MSI laptop the search failed and Windows' blue keyboard screen took over. Windows Recovery now only opens when you pick W.
 - Fixed: "Rebuild boot files" in the Rescue menu printed bcdboot's help text instead of rebuilding (wrong options). It now runs `bcdboot <Windows>\Windows` and says if it worked.
 - "Copy my files to this USB" (8) checks the space first. If your files don't fit on the stick, it says how much they need, lists the other drives with their free space, and lets you pick a bigger USB drive or an external disk.
+- While option 8 copies, the screen says how to stop it (Ctrl+C, then Y) and that what is already copied stays saved.
 - "Copy my files to this USB" (8) is quiet now: one line per folder ("Saving sky\Documents ...") and one Done line, instead of pages of copy-tool reports. It also skips Windows' empty system folders (Public, Default).
 - The Rescue menu can't vanish anymore: if anything in it stops, it opens again by itself. Only 0 (Exit to Command Prompt) leaves the menu, and then it says how to get back (type rescue).
 - Fixed: "Unlock a BitLocker drive" (7) and "Show why it failed" (6) in the Rescue menu used findstr, which Windows Recovery doesn't have. They now filter the text themselves. "Copy my files" uses xcopy if robocopy is missing.
