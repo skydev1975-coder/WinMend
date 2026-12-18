@@ -151,9 +151,25 @@ if not defined USB (
   pause
   goto menu
 )
-set "DEST=%USB%\Saved files"
+set "TO=%USB%"
+echo   Checking how much space your files need. Please wait...
+set /a NEED=0
+for /d %%u in ("%WIN%:\Users\*") do (
+  if /i not "%%~nxu"=="Public" if /i not "%%~nxu"=="Default" if /i not "%%~nxu"=="Default User" if /i not "%%~nxu"=="All Users" (
+    for %%f in (Desktop Documents Pictures) do if exist "%%u\%%f" (
+      call :sizemb "%%u\%%f"
+      set /a NEED+=SZ
+    )
+  )
+)
+:pickdest
+call :freemb %TO%
+if %NEED% GEQ %FREE% goto nospace
+set "DEST=%TO%\Saved files"
 set "BAD=0"
-echo   Saving Desktop, Documents and Pictures to the USB stick.
+echo.
+echo   Your files need about %NEED% MB. Drive %TO% has %FREE% MB free.
+echo   Saving Desktop, Documents and Pictures to drive %TO%
 echo   This can take a while if there are many files. Please wait...
 echo.
 for /d %%u in ("%WIN%:\Users\*") do (
@@ -164,7 +180,7 @@ for /d %%u in ("%WIN%:\Users\*") do (
   )
 )
 echo.
-if "%BAD%"=="0" (echo   Done. Your files are on the USB stick, in the folder "Saved files".) else (echo   Done, but some files could not be copied. The rest are on the USB stick, in "Saved files".)
+if "%BAD%"=="0" (echo   Done. Your files are on drive %TO%, in the folder "Saved files".) else (echo   Done, but some files could not be copied. The rest are on drive %TO%, in "Saved files".)
 pause
 goto menu
 
@@ -178,6 +194,53 @@ if exist "%WINDIR%\System32\robocopy.exe" (
   xcopy "%~1\%~3" "%DEST%\%~2\%~3\" /E /I /C /H /Y /Q >nul 2>&1
   if errorlevel 1 set "BAD=1"
 )
+exit /b
+
+:nospace
+echo.
+echo   Your Desktop, Documents and Pictures need about %NEED% MB.
+echo   Drive %TO% has only %FREE% MB free, so they won't fit.
+echo.
+echo   Plug in a bigger USB drive or an external disk and wait 10 seconds.
+echo   Drives you can save to:
+for %%d in (C D E F G H I J K L M N O P Q R S T U V W Y Z) do (
+  if /i not "%%d:"=="%WIN%:" if /i not "%%d"=="X" if exist "%%d:\" (
+    call :freemb %%d:
+    echo     %%d:   !FREE! MB free
+  )
+)
+echo.
+set "L="
+set /p "L=  Type a drive letter and press Enter, or Enter alone to go back: "
+if not defined L goto menu
+set "TO=%L:~0,1%:"
+if not exist "%TO%\" (
+  echo   Drive %TO% was not found.
+  set "TO=%USB%"
+  pause
+  goto nospace
+)
+goto pickdest
+
+:sizemb
+set "B="
+for /f "tokens=1-3" %%a in ('dir /s /a /-c "%~1" 2^>nul') do if /i "%%b"=="File(s)" set "B=%%c"
+call :tomb
+set "SZ=%MB%"
+exit /b
+
+:freemb
+set "B="
+for /f "tokens=1-3" %%a in ('dir /-c %1\ 2^>nul') do if /i "%%b"=="Dir(s)" set "B=%%c"
+call :tomb
+set "FREE=%MB%"
+exit /b
+
+:tomb
+set "MB=0"
+if not defined B exit /b
+if "!B:~6!"=="" exit /b
+set "MB=!B:~0,-6!"
 exit /b
 
 rem ----- helpers -----
