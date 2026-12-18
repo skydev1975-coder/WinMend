@@ -188,6 +188,8 @@ Tested on Linux in a safe demo mode (nothing runs, every screen is checked).
 
 **No more backup question:** Windows' Recovery Drive tool always asks to "Back up system files" (about 30 GB), and has no switch to skip it. That confuses people, since WinMend itself is tiny. So WinMend now builds the stick itself, the same way Windows' own install sticks are built: copy this PC's Windows Recovery image (`winre.wim`), put the WinMend menu inside it, format the stick as FAT32, copy this PC's signed boot files (`bootmgfw.efi` as `EFI\Boot\bootx64.efi`, `boot.sdi`) and write a boot list (`BCD`) that starts the image from memory. Only USB disks are listed, never the Windows disk, and it asks before erasing.
 
+**Confirmed on real PCs:** the stick built by 1.1.5 opened the WinMend Rescue menu by itself on both the desktop and the MSI GF65 laptop, with no blue screens and no typing. The system file repair ran from it and finished.
+
 ---
 
 ## What the test PC taught us
