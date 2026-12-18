@@ -955,6 +955,12 @@ class WinMend:
            ("Crash log", "crash"), ("Boot options", "boot"), ("Repair log", "log"), ("Support WinMend", "support")]
 
     def __init__(self):
+        if IS_WIN:
+            # Own taskbar identity, so Windows shows the WinMend shield instead of the Python logo
+            try:
+                ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("skyDev.WinMend")
+            except Exception:
+                pass
         self.root = tk.Tk()
         self.root.title(f"{APP} - fix Windows 11 in a few clicks")
         self.root.configure(bg=BG)
@@ -2840,7 +2846,7 @@ $w=@(Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='Microsoft-Wi
         except Exception:
             return
         try:
-            img = Image.open(os.path.join(HERE, "WinMend.png"))
+            img = Image.open(os.path.join(HERE, "WinMend.png")).convert("RGBA").resize((64, 64), Image.LANCZOS)
         except Exception:
             img = Image.new("RGB", (64, 64), ACC)
         c = self.call
