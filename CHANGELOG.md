@@ -1,11 +1,13 @@
 # WinMend changelog
 
-## 1.1.4 (Dec 18, 2026)
-- Fixed: the Rescue USB never got WinMend on it. "Make Rescue USB" only opened Windows' Recovery Drive tool, and the user had to notice a short message and click "Add WinMend to it" afterward. On the test PC that step never ran, so the stick booted to Windows' blue keyboard screen with no WinMend on it.
-- Now **Make Rescue USB** builds the whole stick by itself, with no Windows Recovery Drive tool and no "Back up system files" question. It copies this PC's own small Windows Recovery, adds the WinMend menu to it, erases and prepares the stick (after you confirm which stick), writes the startup files, adds WinMend and checks every file. Every step and every copied file shows in the Activity panel. About 5 to 10 minutes; an 8 GB stick is enough. Windows' own tool is still there as a link.
-- "Add WinMend to it" also finds the recovery stick by itself. It only asks when there is more than one or none.
-- Fixed after real boot tests: on the desktop the stick opened WinMend by itself, but on an MSI laptop it said "not found" and Windows' blue keyboard screen took over. The stick got its drive letter too late on that laptop. Now the WinMend menu is stored inside the stick's startup image itself, so it opens on any PC without searching for the stick. Windows Recovery only opens when you pick W.
+## 1.1.5 (Dec 18, 2026)
+- **Make Rescue USB** builds the whole stick by itself, with no Windows Recovery Drive tool and no "Back up system files" question. It copies this PC's own small Windows Recovery, adds the WinMend menu to it, erases and prepares the stick (after you confirm which stick), writes the startup files, adds WinMend and checks every file. Every step and every copied file shows in the Activity panel. About 5 to 10 minutes; an 8 GB stick is enough. Windows' own tool is still there as a link.
+- The stick opens WinMend on any PC: the WinMend menu is stored inside the stick's startup image, so it never has to search for the stick. On an MSI laptop the search failed and Windows' blue keyboard screen took over. Windows Recovery now only opens when you pick W.
 - Fixed: "Rebuild boot files" in the Rescue menu printed bcdboot's help text instead of rebuilding (wrong options). It now runs `bcdboot <Windows>\Windows` and says if it worked.
+
+## 1.1.4 (Dec 18, 2026)
+- Fixed: the Rescue USB never got WinMend on it. "Make Rescue USB" only opened Windows' Recovery Drive tool, and the user had to notice a short message and click "Add WinMend to it" afterward. On the test PC that step never ran, so the stick booted to Windows' blue keyboard screen with no WinMend on it. Now one button did every step.
+- "Add WinMend to it" finds the recovery stick by itself. It only asks when there is more than one or none.
 
 ## 1.1.3 (Dec 18, 2026)
 - The Rescue USB opens the WinMend Rescue menu by itself. No blue screens, no Command Prompt, no typing. Start the PC from the USB, wait about a minute, pick a number.

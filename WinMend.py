@@ -10,7 +10,7 @@ import os, sys, json, time, queue, threading, subprocess, ctypes, datetime, re, 
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
-VERSION = "1.1.4"
+VERSION = "1.1.5"
 APP = "WinMend"
 
 # ---------- Support and links (shown in the app) ----------
