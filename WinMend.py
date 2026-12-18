@@ -2358,8 +2358,8 @@ $o"""
         self.header(p, "PC won't start? Make a Rescue USB", "Do this on any working Windows PC. Then start the broken PC from the USB.")
         o, c = card(p)
         o.pack(fill="x")
-        for n, t, l in [("1", "Plug in a USB stick", "16 GB or bigger. Everything on it will be erased."),
-                        ("2", "Click Make Rescue USB", "Windows' Recovery Drive tool opens. Follow its steps. When it closes, WinMend adds itself to the stick by itself. Keep WinMend open."),
+        for n, t, l in [("1", "Plug in a USB stick", "8 GB or bigger. Everything on it will be erased."),
+                        ("2", "Click Make Rescue USB", "Windows' Recovery Drive tool opens. Untick 'Back up system files' (not needed, and it takes an hour). Click Next until Create. When it closes, WinMend adds itself to the stick."),
                         ("3", "Start the broken PC from the USB", "Turn it on and tap the boot menu key (often F12, F11, Esc or F9). Pick the USB. "
                               "After about a minute, the WinMend Rescue menu opens by itself.")]:
             r = tk.Frame(c, bg=CARD, pady=6)
@@ -2398,7 +2398,7 @@ $o"""
         found = {}
 
         def make(on_line):
-            on_line("Windows' Recovery Drive window is open. Follow its steps and click Create. Leave WinMend open.")
+            on_line("In Windows' Recovery Drive window: untick 'Back up system files to the recovery drive'. WinMend doesn't need that 30 GB backup. Then click Next, pick the stick, and click Create. Leave WinMend open.")
             run("start /wait RecoveryDrive.exe")
             # Recovery Drive can hand off to a second copy of itself: wait until every copy is closed
             for _ in range(2880):
@@ -2433,7 +2433,7 @@ $o"""
             return usb_boot_to_winmend(found["root"], on_line)
 
         self.job("Make Rescue USB", [
-            ("Make the recovery stick", "Windows' own tool. Follow its steps. 10 to 30 minutes.", make),
+            ("Make the recovery stick", "Windows' own tool. Untick 'Back up system files', then Next and Create. About 5 minutes.", make),
             ("Find the stick", "WinMend finds the stick Windows just made.", find),
             ("Add WinMend to the stick", "rescue.cmd and the WinMend folder go to the top of the stick.", copy),
             ("Make the stick open WinMend by itself", "No blue screens or typing. Takes 2 to 5 minutes.", boot)],
