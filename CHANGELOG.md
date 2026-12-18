@@ -6,6 +6,7 @@
 - Fixed: "Rebuild boot files" in the Rescue menu printed bcdboot's help text instead of rebuilding (wrong options). It now runs `bcdboot <Windows>\Windows` and says if it worked.
 - Fixed: "Unlock a BitLocker drive" (7) and "Show why it failed" (6) in the Rescue menu used findstr, which Windows Recovery doesn't have. They now filter the text themselves. "Copy my files" uses xcopy if robocopy is missing.
 - Rescue menu: "Undo stuck updates" gives DISM working space on the PC's own drive, so it no longer warns that "the scratch directory size might be insufficient".
+- The Rescue USB shows WinMend's dark background behind the menu instead of Windows' plain blue. (The short "Loading files..." screen before it belongs to the PC's startup and can't be recolored.)
 - The taskbar shows the WinMend shield instead of the Python logo, and the tray icon is sharper.
 
 ## 1.1.4 (Dec 18, 2026)

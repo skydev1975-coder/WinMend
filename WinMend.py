@@ -620,6 +620,32 @@ def usb_boot_to_winmend(root, on_line):
     return add_winmend_to_wim(wim, on_line)
 
 
+def make_rescue_wallpaper(s32, on_line):
+    """Replace the plain blue recovery background with WinMend's dark look (backups kept). Needs Pillow; skipped if missing."""
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+    except Exception:
+        return
+    try:
+        img = Image.new("RGB", (1920, 1080), BG)
+        d = ImageDraw.Draw(img)
+        try:
+            font = ImageFont.truetype(os.path.join(os.environ.get("WINDIR", r"C:\\Windows"), "Fonts", "segoeuib.ttf"), 44)
+        except Exception:
+            font = ImageFont.load_default()
+        d.text((60, 990), "WinMend Rescue", fill=ACC, font=font)
+        for name in ("winpe.jpg", "winre.jpg"):
+            f = os.path.join(s32, name)
+            if os.path.exists(f):
+                bak = f + ".winmend-backup"
+                if not os.path.exists(bak):
+                    shutil.copy(f, bak)
+                img.save(f, "JPEG", quality=92)
+                on_line("Set the WinMend background: " + name)
+    except Exception as e:
+        on_line(f"Background not changed ({e}). The menu works the same.")
+
+
 def add_winmend_to_wim(wim, on_line):
     """Put the WinMend menu and its start file inside a Windows Recovery image (boot.wim / winre.wim)."""
     mnt = os.path.join(os.environ.get("TEMP") or HERE, "WinMendMount")
@@ -647,6 +673,8 @@ def add_winmend_to_wim(wim, on_line):
             fh.write(USB_BOOT_CMD)
         # The menu itself goes inside the startup image too, so it never has to search for the stick
         shutil.copy(os.path.join(HERE, "rescue.cmd"), os.path.join(s32, "rescue.cmd"))
+        # WinMend-dark background instead of Windows' blue behind the menu
+        make_rescue_wallpaper(s32, on_line)
         with open(ini, "w", encoding="ascii", newline="") as fh:
             fh.write(USB_BOOT_INI)
         on_line("Added the WinMend menu and start file to the startup image.")
