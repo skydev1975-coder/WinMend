@@ -133,25 +133,8 @@ color 0A
 echo.
 echo   Starting WinMend Rescue...
 if exist %WINDIR%\System32\wpeinit.exe wpeinit
-set "U="
-set /a T=0
-:look
-for %%d in (C D E F G H I J K L M N O P Q R S T U V W Y Z) do if not defined U if exist %%d:\rescue.cmd if exist %%d:\WinMend\WinMend.py set "U=%%d"
-if defined U goto found
-rem The USB stick can take a few seconds to get its drive letter after startup: keep looking for about 40 seconds
-set /a T+=1
-if %T% GEQ 20 goto notfound
-if %T%==1 echo   Looking for the WinMend USB stick...
-ping -n 3 127.0.0.1 >nul 2>&1 || for /l %%i in (1,1,300000) do rem.
-goto look
-:found
-cd /d %U%:\
-call %U%:\rescue.cmd
-goto after
-:notfound
-echo   WinMend Rescue was not found on the USB. Opening Windows Recovery instead.
-if exist X:\sources\recovery\recenv.exe X:\sources\recovery\recenv.exe
-:after
+rem The menu is inside the stick's startup image (X:), so it starts on any PC, whatever drive letter the stick gets.
+call %WINDIR%\System32\rescue.cmd
 echo.
 echo   Type  rescue  and press Enter to open the WinMend menu again.
 echo   Type  exit  and press Enter to restart the PC.
@@ -652,6 +635,8 @@ def usb_boot_to_winmend(root, on_line):
             shutil.copy(ini, bak)
         with open(os.path.join(s32, "WinMendBoot.cmd"), "w", encoding="ascii", newline="\r\n") as fh:
             fh.write(USB_BOOT_CMD)
+        # The menu itself goes inside the startup image too, so it never has to search for the stick
+        shutil.copy(os.path.join(HERE, "rescue.cmd"), os.path.join(s32, "rescue.cmd"))
         with open(ini, "w", encoding="ascii", newline="") as fh:
             fh.write(USB_BOOT_INI)
         on_line("Added the WinMend start-up to the USB.")

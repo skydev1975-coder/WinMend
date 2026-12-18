@@ -184,6 +184,8 @@ Tested on Linux in a safe demo mode (nothing runs, every screen is checked).
 - Started by hand, Auto-repair ran. "Rebuild boot files" printed bcdboot's help text: `/f ALL` only works together with `/s`. Fix: plain `bcdboot <drive>:\Windows`, which uses the PC's own boot partition, with a clear "worked / didn't work" line.
 - The system file repair on the laptop found corrupt files and repaired them.
 
+**Second real boot (desktop and MSI laptop):** the desktop opened the menu by itself. The MSI didn't: its USB stick gets a drive letter later than the desktop's, so the search failed and the fallback opened Windows' blue keyboard screen, which looked like WinMend "lost" to Windows. Waiting longer only moves the problem. The real fix doesn't depend on the hardware: the menu (`rescue.cmd`) now lives inside the stick's startup image (`X:\Windows\System32`), so it always starts. It looks for the stick only for saving the log and copying files, and checks again every time the menu shows. Windows Recovery opens only when you pick W.
+
 ---
 
 ## What the test PC taught us

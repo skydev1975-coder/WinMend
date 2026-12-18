@@ -4,16 +4,14 @@ rem Free and open source. Made by skyDev - https://antiripple.github.io
 setlocal enabledelayedexpansion
 title WinMend Rescue
 color 0A
-set "USB=%~d0"
-set "LOGF=%USB%\WinMend_rescue_log.txt"
-
-:find
+rem This menu can run from the USB stick or from inside the stick's startup image (X:).
+rem It never needs to know the stick's drive letter to start; it looks for the stick and for Windows each time the menu shows.
+set "USB="
 set "WIN="
-for %%d in (C D E F G H I J K L M N O P Q R S T U V W Y Z) do (
-  if not defined WIN if exist "%%d:\Windows\System32\config\SYSTEM" set "WIN=%%d"
-)
 
 :menu
+call :findusb
+if not defined WIN call :findwin
 cls
 echo.
 echo   ==================  WinMend Rescue  ==================
@@ -125,10 +123,16 @@ set /p "K=  Type the 48-digit recovery key (with dashes): "
 if "%K%"=="" goto menu
 manage-bde -unlock %L%: -RecoveryPassword %K%
 echo [%date% %time%] unlock %L%: >> "%LOGF%"
-goto find
+set "WIN="
+goto menu
 
 :copy
 echo.
+if not defined USB (
+  echo   The WinMend USB stick was not found. Unplug it, plug it in again, wait 10 seconds, then pick 8 again.
+  pause
+  goto menu
+)
 set "DEST=%USB%\Saved files"
 echo   Copying Desktop, Documents and Pictures to %DEST% ...
 for /d %%u in ("%WIN%:\Users\*") do (
@@ -141,6 +145,20 @@ pause
 goto menu
 
 rem ----- helpers -----
+:findusb
+if defined USB exit /b
+set "S=%~d0"
+if /i not "%S%"=="X:" if exist "%S%\rescue.cmd" set "USB=%S%"
+for %%d in (C D E F G H I J K L M N O P Q R S T U V W Y Z) do if not defined USB if exist "%%d:\WinMend\WinMend.py" set "USB=%%d:"
+if defined USB (set "LOGF=%USB%\WinMend_rescue_log.txt") else (set "LOGF=X:\WinMend_rescue_log.txt")
+exit /b
+
+:findwin
+for %%d in (C D E F G H I J K L M N O P Q R S T U V W Y Z) do (
+  if not defined WIN if exist "%%d:\Windows\System32\config\SYSTEM" set "WIN=%%d"
+)
+exit /b
+
 :do_revert
 echo.
 echo   Undoing stuck updates on %WIN%: ...
