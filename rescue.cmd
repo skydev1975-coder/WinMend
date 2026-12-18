@@ -154,8 +154,9 @@ echo.
 echo   Saving a copy of the boot list to the USB first...
 bcdedit /export "%USB%\WinMend_bcd_backup" >nul 2>&1
 echo   Rebuilding boot files for Windows on %WIN%: ...
-echo [%date% %time%] bcdboot %WIN%:\Windows /f ALL >> "%LOGF%"
-bcdboot %WIN%:\Windows /f ALL
+echo [%date% %time%] bcdboot %WIN%:\Windows >> "%LOGF%"
+bcdboot %WIN%:\Windows
+if errorlevel 1 (echo   Rebuilding boot files did not work. See WinMend_rescue_log.txt on the USB.) else (echo   Boot files rebuilt.)
 exit /b
 
 :do_sfc

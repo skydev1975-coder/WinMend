@@ -179,6 +179,11 @@ Tested on Linux in a safe demo mode (nothing runs, every screen is checked).
 
 **Fix:** one button does the whole job, shown step by step in the Activity panel: Windows makes the stick, WinMend waits until the tool is closed, finds the stick by itself (a USB drive with `EFI` and `sources\boot.wim`), copies itself, checks the files are there, and sets the stick to open WinMend by itself. If no stick is found, it says so.
 
+**First real boot (MSI GF65 laptop):**
+- The startup change worked: a "WinMend Rescue" window opened by itself. But it said "WinMend Rescue was not found on the USB" and opened Windows Recovery. In the Command Prompt, `D:\` had `rescue.cmd` and `WinMend` right there. The stick simply didn't have its drive letter yet when WinMend looked. Fix: keep looking for about 40 seconds.
+- Started by hand, Auto-repair ran. "Rebuild boot files" printed bcdboot's help text: `/f ALL` only works together with `/s`. Fix: plain `bcdboot <drive>:\Windows`, which uses the PC's own boot partition, with a clear "worked / didn't work" line.
+- The system file repair on the laptop found corrupt files and repaired them.
+
 ---
 
 ## What the test PC taught us
