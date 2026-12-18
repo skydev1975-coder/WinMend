@@ -140,6 +140,18 @@ Tested on Linux in a safe demo mode (nothing runs, every screen is checked).
 - **A− / A+** buttons at the top (80% to 250%), Ctrl and + / − / 0, and "Bigger text" / "Smaller text" in the tray. WinMend remembers the size. Tested on a simulated 4K screen at 100%, 200% and 250%.
 - Full grammar pass on about 680 lines of text: plurals ("1 update", not "1 update(s)"), clumsy wording, one word for one thing ("restore point" everywhere), US spelling. The same pass covered the USB rescue menu and the README.
 
+## 1.1.1: one button, the right fix
+
+**What happened:** after "Fix problems using Windows Update", the scan found one problem: "No restore points" (Windows deletes them when it reinstalls itself). The big button said **Fix everything**, and so did the tester. But the right move was a 1-minute restore point, and Fix everything would have run a 30-minute repair of a PC that was already fixed.
+
+**Why:** the button always ran all 8 repairs, whatever the scan found. A user reads "1 problem found" and "Fix everything" and expects it to fix that 1 problem.
+
+**Fix**
+- The button matches what was found: **Make a restore point**, **Fix it**, **Fix 3 problems** or **Open Drive health**. Its tip lists exactly what it will do and how long it takes.
+- When the fix finishes, WinMend scans again by itself, so the next thing the user sees is the result ("Your PC looks healthy").
+- **Last fix** card: the tester asked for WinMend to remember the last run and say what to do after it. WinMend now saves each fix's result (time, steps that worked, steps that didn't, restart needed). On the first start after a fix it scans by itself and shows that summary with one **Next:** line, worked out from the new scan: restart, the next button to click, "Reinstall Windows, keep my files" when the image repair failed, or "Nothing. Your PC is fixed."
+- Running every repair is still there as **Full repair (all fixes)** in All tools and the tray menu.
+
 ---
 
 ## What the test PC taught us
@@ -150,3 +162,4 @@ Tested on Linux in a safe demo mode (nothing runs, every screen is checked).
 4. **Don't repeat what can't work.** Remember failures and point to the next fix.
 5. **An ISO must be as new as the PC** to repair parts from monthly updates. If it isn't, "Fix problems using Windows Update" is the fix that works.
 6. **Test on real screens.** High-DPI and TV setups need scaled sizes and a text size control.
+7. **One button should mean one clear thing.** The button must say what it will do, and do only what the user needs. After a fix, show the result.

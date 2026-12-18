@@ -26,7 +26,7 @@ No Python yet? WinMend.bat opens the free download page. Install it, tick **Add 
 
 | Screen | What you get |
 |---|---|
-| Health check | One scan, then **Fix everything**: restore point, repair Windows image, system files, reset Windows Update, free space, clock, Windows Recovery, disk check |
+| Health check | One scan, then one button that fixes only what it found (for example **Make a restore point** or **Fix 3 problems**), then it scans again so you see the result. After a fix (even after a restart), a **Last fix** card says what was done and what to do next. **Full repair** in All tools runs every fix |
 | All tools | Every single fix, with a tip on each one |
 | Drive health | Health, life used and temperature of every SSD, NVMe and hard drive. **Write watch** catches drivers that wear out your SSD |
 | Fix updates | Reset Windows Update, pause, undo the last big update, and remove leftover settings from tweak tools that block updates |

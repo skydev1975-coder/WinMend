@@ -1,5 +1,11 @@
 # WinMend changelog
 
+## 1.1.1 (Dec 17, 2026)
+- The Health check button now does only what the scan found. One missing restore point shows **Make a restore point** (1 minute), not a 30-minute repair of everything. Several problems show **Fix 3 problems**, and the tip lists exactly what it will do.
+- After a fix, WinMend scans again by itself, so you see right away that the problem is gone.
+- New **Last fix** card: WinMend remembers what the last fix did. The first time you open it afterward (for example after a restart), it scans by itself and shows when the fix ran, how many steps worked, which ones didn't, and **Next:** what to do now ("Restart your PC", "Click Fix it", or "Nothing. Your PC is fixed.").
+- The old "Fix everything" is now **Full repair (all fixes)** in All tools and the tray menu, for when the PC still acts up but the scan finds nothing.
+
 ## 1.1.0 (Dec 17, 2026)
 - New: text size buttons (A− and A+) at the top, from 80% to 250%. Also Ctrl and +, Ctrl and −, and Ctrl and 0, plus "Bigger text" and "Smaller text" in the tray menu. WinMend remembers your choice. Great for 4K screens and TVs.
 - Full grammar and wording pass on every screen, tip and message, and on the USB rescue menu.

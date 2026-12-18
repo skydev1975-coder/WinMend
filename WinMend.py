@@ -10,7 +10,7 @@ import os, sys, json, time, queue, threading, subprocess, ctypes, datetime, re, 
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 APP = "WinMend"
 
 # ---------- Support and links (shown in the app) ----------
@@ -543,6 +543,7 @@ class Job:
     action is ("ps", cmd) / ("cmd", cmd) / a Python function(on_line) -> (ok, note)."""
     def __init__(self, app, title, steps, done_note=None, on_done=None):
         self.app, self.steps, self.on_done, self.done_note = app, steps, on_done, done_note
+        self.title, self.results = title, {}
         self.q = queue.Queue()
         self.stop = False
         self.hints = set()
@@ -661,6 +662,7 @@ class Job:
                     return
                 if m[0] == "state":
                     mark, st = self.rows[m[1]]
+                    self.results[m[1]] = m[3]
                     st.configure(text=m[2], fg=m[3])
                     mark.configure(text=m[4], fg=m[3])
                 elif m[0] == "line":
@@ -683,6 +685,11 @@ class Job:
                     btn(self.thanks, "💳 Donate", lambda: open_url(SUPPORT_CARD), "gold", size=8, pady=3).pack(side="left")
                     self.thanks.pack(side="left")
                     self.app.toast(msg)
+                    # Saved so WinMend can show what happened the next time it opens (for example after a restart)
+                    state_set("last_fix", {"title": self.title, "when": datetime.datetime.now().strftime("%b %d, %I:%M %p"), "ts": time.time(),
+                                           "worked": m[1], "total": n, "restart": bool(self.done_note and "Restart" in self.done_note),
+                                           "failed": [self.steps[i][0] for i in range(n) if self.results.get(i) == RED],
+                                           "seen": False})
                     if self.on_done:
                         self.on_done(m[1] == n)
                     return
@@ -719,6 +726,7 @@ class WinMend:
         self.adv = tk.BooleanVar(value=False)
         self.page = "home"
         self.scan = None
+        self.started = time.time()
         self.tray = None
         self.calls = queue.Queue()
         st = ttk.Style()
@@ -735,6 +743,10 @@ class WinMend:
         self.root.after(200, self.poll_calls)
         self.start_tray()
         self.root.after(1500, lambda: self.check_updates(quiet=True))
+        lf = state_get("last_fix")
+        if lf and not lf.get("seen"):
+            # First start after a fix (often after a restart): scan by itself so the user sees the result right away
+            self.root.after(900, self.do_scan)
 
     def seed_state(self):
         if state_get("no_source"):
@@ -1090,13 +1102,36 @@ class WinMend:
         elif s == "busy":
             self.big_card(p, "Scanning…", "Checking updates, system files, drives and startup. About 1 minute.", None, None)
         else:
+            lf = state_get("last_fix")
+            if lf and not lf.get("seen"):
+                ok = lf["worked"] == lf["total"]
+                sub = f"{lf['when']}: {lf['worked']} of {plural(lf['total'], 'step')} worked."
+                if lf.get("failed"):
+                    sub += " Didn't work: " + ", ".join(lf["failed"]) + "."
+                # What to do next, from the new scan
+                left = s["problems"]
+                if lf.get("restart") and s["raw"].get("pending"):
+                    nxt = "Restart your PC to finish the fix."
+                elif "Repair the Windows image" in lf.get("failed", []) and any(k == "image" for _t, k in left):
+                    nxt = "Click 4 Reinstall Windows, keep my files below. It repairs what the image repair couldn't."
+                elif left:
+                    nxt = "Click " + self.fix_button(left)[0] + " below."
+                else:
+                    nxt = "Nothing. Your PC is fixed."
+                sub += "\nNext: " + nxt
+                self.big_card(p, "Last fix: " + lf["title"], sub, "Open Repair log", self.open_dock,
+                              "normal", ACC if ok else GOLD, CARD, LINE)
+                if lf.get("ts", 0) < self.started:
+                    # Shown once on the first start after the fix, then it goes away
+                    lf["seen"] = True
+                    state_set("last_fix", lf)
             probs = s["problems"]
             if probs:
-                self.big_card(p, f"{len(probs)} problem{'s' if len(probs) > 1 else ''} found", " · ".join(x[0] for x in probs),
-                              "Fix everything", self.fix_everything, bg="#2a2213", border="#5a4620", color=GOLD,
-                              tip="Makes a restore point, then repairs Windows files and updates, frees up space, and checks the clock and disk. Takes 15–30 minutes.")
+                text, action, tip = self.fix_button(probs)
+                self.big_card(p, plural(len(probs), "problem") + " found", " · ".join(x[0] for x in probs),
+                              text, action, bg="#2a2213", border="#5a4620", color=GOLD, tip=tip)
             else:
-                self.big_card(p, "Your PC looks healthy", "No problems found. Scan again any time.", "Scan again", self.do_scan)
+                self.big_card(p, "Your PC looks healthy", "No problems found. Nothing to fix. Scan again any time.", "Scan again", self.do_scan)
             if s.get("pxhlpa"):
                 i = self.big_card(p, "Matches a Microsoft known issue", "An old disc-burning driver (PxHlpa64.sys) can make recent updates restart the PC over and over.",
                                   "Turn off old driver", lambda: self.run_one("Turn off old driver", "cmd", CMD["pxhlpa"]),
@@ -1194,14 +1229,14 @@ $r"""
         if isinstance(fails, str):
             fails = [fails]
         if fails or r.get("wu") == "Disabled":
-            probs.append(("Updates are stuck",))
+            probs.append(("Updates are stuck", "wu"))
             tiles.append(("Windows Update", "Stuck", GOLD, plural(len(fails), "update") + " failed this month." if fails else "The update service is turned off.",
-                          "Windows Update keeps failing or is turned off. Fix everything resets it."))
+                          "Windows Update keeps failing or is turned off. Fix it resets it."))
         else:
             tiles.append(("Windows Update", "OK", ACC, "No failed updates.", "Checks the last 30 days of update history."))
         img = r.get("image")
         if img == "damaged":
-            probs.append(("Windows files are damaged",))
+            probs.append(("Windows files are damaged", "image"))
             tiles.append(("System files", "Damaged", RED, "Some Windows files are broken.", "DISM found damage it can repair."))
         else:
             tiles.append(("System files", "OK", ACC, "No damage found.", "DISM checked the Windows image."))
@@ -1211,25 +1246,68 @@ $r"""
         self.disks = disks
         bad = [d for d in disks if d.get("health") not in ("Healthy", None) or (d.get("wear") or 0) >= 80]
         if bad:
-            probs.append(("A drive needs attention",))
+            probs.append(("A drive needs attention", "drive"))
             tiles.append(("Drives", "Watch it", GOLD, bad[0]["name"], "A drive reports a warning or heavy wear. Open Drive health."))
         else:
             tiles.append(("Drives", "Good", ACC, ("All " + plural(len(disks), "drive") + " are healthy." if len(disks) > 1 else "Your drive is healthy."), "Read from each drive's own health sensors."))
         free = r.get("free") or 0
         if free < 20:
-            probs.append(("Low space on C:",))
+            probs.append(("Low space on C:", "space"))
         if r.get("restore", 0) == 0:
-            probs.append(("No restore points",))
+            probs.append(("No restore points", "restore"))
         start_ok = r.get("re") and r.get("crashes", 0) == 0
         tiles.append(("Startup", "OK" if start_ok else "Check", ACC if start_ok else GOLD,
                       ("Windows starts normally." if start_ok else
                        (plural(r.get('crashes'), "crash", "crashes") + " this week." if r.get("crashes") else "Windows Recovery is turned off.")),
                       "Checks for recent crashes and makes sure Windows Recovery is on."))
         if not r.get("re"):
-            probs.append(("Windows Recovery is off",))
+            probs.append(("Windows Recovery is off", "recovery"))
         if r.get("pxhlpa"):
-            probs.append(("Old driver can cause restart loops",))
+            probs.append(("Old driver can cause restart loops", "pxhlpa"))
         return {"problems": probs, "tiles": tiles, "pxhlpa": r.get("pxhlpa"), "raw": r}
+
+    def fix_button(self, probs):
+        """The banner button does exactly what the scan found, nothing more."""
+        keys = [k for _t, k in probs]
+        if keys == ["restore"]:
+            return "Make a restore point", self.fix_found, "Makes a save point you can go back to. Takes about 1 minute."
+        if keys == ["drive"]:
+            return "Open Drive health", lambda: self.show("drives"), "Shows which drive has a warning and what to do."
+        steps = self.found_steps(keys)
+        slow = "image" in keys
+        tip = "Does only this: " + ", ".join(n[0].lower() + n[1:] for n, _d, _a in steps) + (". Takes 15–30 minutes." if slow else ". Takes a few minutes.")
+        n = len([k for k in keys if k != "drive"])
+        if "drive" in keys:
+            tip += " A drive warning can't be fixed by software: open Drive health for that one."
+            return f"Fix {n} of {len(keys)}", self.fix_found, tip
+        return ("Fix it" if n == 1 else "Fix " + plural(n, "problem")), self.fix_found, tip
+
+    def found_steps(self, keys):
+        rp = ("Make a restore point", "A save point you can go back to if anything goes wrong.", ("ps", CMD["restore_point"]))
+        steps = [rp]
+        if "pxhlpa" in keys:
+            steps.append(("Turn off the old disc driver", "Microsoft known issue: it makes updates restart the PC over and over.", ("cmd", CMD["pxhlpa"])))
+        if "wu" in keys or "image" in keys:
+            steps.append(("Reset Windows Update", "Clears the stuck update queue. Repairs download through it, so it goes first.", self._reset_wu))
+            steps.append(("Sync the clock", "A wrong clock can block downloads and updates.", self._clock))
+        if "image" in keys:
+            steps.append(("Repair the Windows image", "Gets clean copies of broken parts from Microsoft.", self._image_step()))
+            steps.append(("Check system files", "Finds damaged Windows files and replaces them.", ("cmd", CMD["sfc"])))
+        if "space" in keys:
+            steps.append(("Free up space", "Removes old update files and temp files.", self._space))
+        if "recovery" in keys:
+            steps.append(("Turn on Windows Recovery", "So the PC can repair itself if it won't start.", ("cmd", CMD["recovery_on"])))
+        return steps
+
+    def fix_found(self):
+        """Fix only what the scan found, then scan again so the user sees the result."""
+        keys = [k for _t, k in (self.scan or {}).get("problems", [])] if isinstance(self.scan, dict) else []
+        if not keys:
+            return self.fix_everything()
+        steps = self.found_steps(keys)
+        title = "Making a restore point" if keys == ["restore"] else "Fixing what the scan found"
+        note = None if keys == ["restore"] else ("Restart your PC when you can." if "image" in keys or "pxhlpa" in keys else None)
+        self.job(title, steps, done_note=note, on_done=lambda ok: self.do_scan())
 
     def fix_everything(self):
         steps = [("Make a restore point", "A save point you can go back to if anything goes wrong.", ("ps", CMD["restore_point"])),
@@ -1242,7 +1320,7 @@ $r"""
                  ("Check the disk", "Looks for disk errors. Fixes them at the next restart if needed.", ("cmd", CMD["chkdsk"]))]
         if self.scan and self.scan not in ("busy",) and self.scan.get("pxhlpa"):
             steps.insert(1, ("Turn off the old disc driver", "Microsoft known issue: it makes updates restart the PC over and over.", ("cmd", CMD["pxhlpa"])))
-        self.job("Fixing your PC", steps, done_note="Restart your PC when you can.", on_done=lambda ok: self.do_scan_later())
+        self.job("Full repair", steps, done_note="Restart your PC when you can.", on_done=lambda ok: self.do_scan())
 
     def do_scan_later(self):
         self.scan = None
@@ -1336,6 +1414,7 @@ $r"""
                 ("Undo the last big update", "Removes the last monthly update. Restart afterward.", "ps", CMD["undo_lcu"]),
                 ("Reinstall Windows, keep my files", "Windows' own reinstall. Keeps files and apps.", "cmd", "start ms-settings:recovery")]),
             ("SYSTEM FILES", [
+                ("Full repair (all fixes)", "Runs every repair in order, even ones the scan found nothing for. 15–30 minutes.", self.fix_everything, None),
                 ("Quick check", "Checks the Windows image for damage. Changes nothing.", "cmd", CMD["dism_check"]),
                 ("Repair Windows image", "Downloads clean parts from Microsoft.", "cmd", CMD["dism_repair"]),
                 ("Repair using a Windows ISO", "When online repair fails (0x800f081f). Pick a Windows 11 ISO file.", self.iso_repair, None),
@@ -2403,7 +2482,7 @@ $w=@(Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='Microsoft-Wi
         I = pystray.MenuItem
         menu = pystray.Menu(
             I("Open WinMend", lambda: c(self.unhide), default=True),
-            I("Fix everything", lambda: c(lambda: (self.unhide(), self.fix_everything()))),
+            I("Full repair (all fixes)", lambda: c(lambda: (self.unhide(), self.fix_everything()))),
             I("Make a restore point", lambda: c(self.make_restore_point)),
             I("Go back to a restore point", lambda: c(lambda: (self.unhide(), self.show("restore")))),
             I("Restart into", pystray.Menu(*[I(BOOT[k][0], self._boot_action(k)) for k in BOOT])),
