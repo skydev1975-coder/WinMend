@@ -192,7 +192,9 @@ exit /b
 echo.
 echo   Undoing stuck updates on %WIN%: ...
 echo [%date% %time%] dism revertpendingactions %WIN%: >> "%LOGF%"
-dism /Image:%WIN%:\ /Cleanup-Image /RevertPendingActions
+rem Recovery runs from a small memory drive, so DISM gets working space on the PC's own drive
+if not exist "%WIN%:\Windows\Temp\WinMend" mkdir "%WIN%:\Windows\Temp\WinMend"
+dism /Image:%WIN%:\ /ScratchDir:%WIN%:\Windows\Temp\WinMend /Cleanup-Image /RevertPendingActions
 if exist "%WIN%:\Windows\WinSxS\pending.xml" ren "%WIN%:\Windows\WinSxS\pending.xml" pending.xml.winmend
 exit /b
 

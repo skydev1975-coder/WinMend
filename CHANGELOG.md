@@ -5,6 +5,7 @@
 - The stick opens WinMend on any PC (tested on a desktop and an MSI laptop): the WinMend menu is stored inside the stick's startup image, so it never has to search for the stick. On an MSI laptop the search failed and Windows' blue keyboard screen took over. Windows Recovery now only opens when you pick W.
 - Fixed: "Rebuild boot files" in the Rescue menu printed bcdboot's help text instead of rebuilding (wrong options). It now runs `bcdboot <Windows>\Windows` and says if it worked.
 - Fixed: "Unlock a BitLocker drive" (7) and "Show why it failed" (6) in the Rescue menu used findstr, which Windows Recovery doesn't have. They now filter the text themselves. "Copy my files" uses xcopy if robocopy is missing.
+- Rescue menu: "Undo stuck updates" gives DISM working space on the PC's own drive, so it no longer warns that "the scratch directory size might be insufficient".
 - The taskbar shows the WinMend shield instead of the Python logo, and the tray icon is sharper.
 
 ## 1.1.4 (Dec 18, 2026)
