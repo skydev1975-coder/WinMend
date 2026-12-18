@@ -573,7 +573,7 @@ def recovery_sticks():
                 continue
             buf = ctypes.create_unicode_buffer(64)
             ctypes.windll.kernel32.GetVolumeInformationW(root, buf, 64, None, None, None, None, 0)
-            if kind == 3 and buf.value.upper() != "RECOVERY":
+            if kind == 3 and buf.value.upper() not in ("RECOVERY", "WINMEND"):
                 continue
             found.append((root, os.path.getmtime(wim), buf.value))
         except Exception:
@@ -591,13 +591,18 @@ def recovery_drive_open():
 
 def copy_winmend_to(root, on_line):
     """Put rescue.cmd and the WinMend folder at the top of the stick, then check they are really there."""
+    if DEMO:
+        on_line(f"[demo] copy rescue.cmd and WinMend\\ to {root}")
+        return True, "Added to " + root
     tgt = os.path.join(root, "WinMend")
     os.makedirs(tgt, exist_ok=True)
     for n in ("WinMend.py", "WinMend.bat", "WinMend.ico", "WinMend.png", "README.md"):
         src = os.path.join(HERE, n)
         if os.path.exists(src):
             shutil.copy(src, tgt)
+            on_line("Copied " + os.path.join(tgt, n))
     shutil.copy(os.path.join(HERE, "rescue.cmd"), os.path.join(root, "rescue.cmd"))
+    on_line("Copied " + os.path.join(root, "rescue.cmd"))
     ok = os.path.exists(os.path.join(root, "rescue.cmd")) and os.path.exists(os.path.join(tgt, "WinMend.py"))
     on_line(f"{root}rescue.cmd and {root}WinMend\\ are on the stick" if ok else f"The files did not appear on {root}")
     return ok, ("Added to " + root) if ok else "Copy failed"
@@ -612,6 +617,11 @@ def usb_boot_to_winmend(root, on_line):
     wim = os.path.join(root, "sources", "boot.wim")
     if not os.path.exists(wim):
         return False, "No Windows Recovery on this stick. Click Make Rescue USB first."
+    return add_winmend_to_wim(wim, on_line)
+
+
+def add_winmend_to_wim(wim, on_line):
+    """Put the WinMend menu and its start file inside a Windows Recovery image (boot.wim / winre.wim)."""
     mnt = os.path.join(os.environ.get("TEMP") or HERE, "WinMendMount")
     def quiet(line):
         # Skip DISM's [=====  40%  ] progress bars, keep the real messages
@@ -622,12 +632,12 @@ def usb_boot_to_winmend(root, on_line):
         run(f'dism /Unmount-Image /MountDir:"{mnt}" /Discard')
         shutil.rmtree(mnt, ignore_errors=True)
     os.makedirs(mnt, exist_ok=True)
-    on_line("Opening the USB's startup image. This takes a few minutes…")
+    on_line("Opening the startup image. This takes a few minutes…")
     code, _ = run(f'dism /Mount-Image /ImageFile:"{wim}" /Index:1 /MountDir:"{mnt}"', on_line=quiet)
     if code:
         run(f'dism /Unmount-Image /MountDir:"{mnt}" /Discard')
         shutil.rmtree(mnt, ignore_errors=True)
-        return False, f"Couldn't open the USB's startup image (error {code & 0xFFFFFFFF:#x})"
+        return False, f"Couldn't open the startup image (error {code & 0xFFFFFFFF:#x})"
     try:
         s32 = os.path.join(mnt, "Windows", "System32")
         ini, bak = os.path.join(s32, "winpeshl.ini"), os.path.join(s32, "winpeshl.winmend-backup.ini")
@@ -639,19 +649,140 @@ def usb_boot_to_winmend(root, on_line):
         shutil.copy(os.path.join(HERE, "rescue.cmd"), os.path.join(s32, "rescue.cmd"))
         with open(ini, "w", encoding="ascii", newline="") as fh:
             fh.write(USB_BOOT_INI)
-        on_line("Added the WinMend start-up to the USB.")
+        on_line("Added the WinMend menu and start file to the startup image.")
     except Exception as e:
         run(f'dism /Unmount-Image /MountDir:"{mnt}" /Discard')
         shutil.rmtree(mnt, ignore_errors=True)
         return False, f"Couldn't change the startup image: {e}"
-    on_line("Saving the USB's startup image. Don't unplug the stick…")
+    on_line("Saving the startup image…")
     code, _ = run(f'dism /Unmount-Image /MountDir:"{mnt}" /Commit', on_line=quiet)
     if code:
         run(f'dism /Unmount-Image /MountDir:"{mnt}" /Discard')
         shutil.rmtree(mnt, ignore_errors=True)
-        return False, f"Couldn't save the USB's startup image (error {code & 0xFFFFFFFF:#x})"
+        return False, f"Couldn't save the startup image (error {code & 0xFFFFFFFF:#x})"
     shutil.rmtree(mnt, ignore_errors=True)
     return True, "The USB opens WinMend by itself"
+
+
+# ---------- Rescue USB built by WinMend itself (no Recovery Drive tool, no backup question) ----------
+def usb_disks():
+    """USB disks only. Never the disk Windows runs from."""
+    return ps_json("@(Get-Disk | ?{$_.BusType -eq 'USB' -and -not $_.IsBoot -and -not $_.IsSystem} | %{@{n=$_.Number;"
+                   "name=$_.FriendlyName;gb=[math]::Round($_.Size/1GB,1);letters=@(Get-Partition -DiskNumber $_.Number -EA SilentlyContinue "
+                   "| ?{$_.DriveLetter} | %{[string]$_.DriveLetter})}})",
+                   demo=[{"n": 2, "name": "SanDisk Ultra", "gb": 14.6, "letters": ["E"]}]) or []
+
+
+def build_dir():
+    return os.path.join(os.environ.get("TEMP") or HERE, "WinMendBuild")
+
+
+def get_winre(on_line):
+    """Copy this PC's Windows Recovery image (winre.wim). If Recovery is on, it is turned off for a moment
+    (that moves the file where it can be copied) and turned back on right after."""
+    if DEMO:
+        on_line("[demo] reagentc /disable · copy Winre.wim · reagentc /enable")
+        return True, "Got Windows Recovery (612 MB)"
+    d = build_dir()
+    shutil.rmtree(d, ignore_errors=True)
+    os.makedirs(d, exist_ok=True)
+    local = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "System32", "Recovery", "Winre.wim")
+    dst = os.path.join(d, "boot.wim")
+    was_on = False
+    try:
+        if not os.path.exists(local):
+            was_on = True
+            on_line("Turning Windows Recovery off for a moment so its file can be copied…")
+            run("reagentc /disable", on_line=on_line)
+        if not os.path.exists(local):
+            return False, "Windows Recovery was not found on this PC. Use 'Turn on Windows Recovery' first."
+        on_line("Copying Windows Recovery from this PC…")
+        shutil.copy(local, dst)
+        os.chmod(dst, 0o666)
+    finally:
+        if was_on:
+            on_line("Turning Windows Recovery back on…")
+            run("reagentc /enable", on_line=on_line)
+    mb = os.path.getsize(dst) // (1024 * 1024)
+    return mb > 100, f"Got Windows Recovery ({mb} MB)" if mb > 100 else "The copied file looks wrong"
+
+
+def format_usb(disk, on_line):
+    """Erase the USB disk and make one FAT32 partition named WINMEND (UEFI PCs start from FAT32). Returns the drive root."""
+    if DEMO:
+        on_line(f"[demo] Clear-Disk {disk} · New-Partition · Format-Volume FAT32 WINMEND")
+        return True, "E:\\"
+    script = (f"$n={int(disk)}; Clear-Disk -Number $n -RemoveData -RemoveOEM -Confirm:$false -EA SilentlyContinue; "
+              "Initialize-Disk -Number $n -PartitionStyle MBR -EA SilentlyContinue; $d=Get-Disk -Number $n; "
+              "if($d.PartitionStyle -ne 'MBR'){Set-Disk -Number $n -PartitionStyle MBR}; "
+              "$s=[math]::Min($d.Size - 4MB, 31GB); $p=New-Partition -DiskNumber $n -Size $s -IsActive -AssignDriveLetter -EA Stop; "
+              "Format-Volume -Partition $p -FileSystem FAT32 -NewFileSystemLabel WINMEND -Confirm:$false -EA Stop | Out-Null; "
+              "'LETTER=' + (Get-Partition -DiskNumber $n -PartitionNumber $p.PartitionNumber).DriveLetter")
+    code, out = run(script, ps=True, on_line=on_line)
+    m = re.search(r"LETTER=([A-Z])", out or "")
+    if code or not m:
+        return False, "Couldn't prepare the stick. Unplug it, plug it in again and retry."
+    return True, m.group(1) + ":\\"
+
+
+def write_boot_files(root, on_line):
+    """Copy the startup image and this PC's own boot files to the stick, and write a boot list that starts it."""
+    if DEMO:
+        on_line("[demo] copy boot.wim, boot.sdi, bootx64.efi · bcdedit /store … ramdisk")
+        return True, "The stick can start a PC"
+    win = os.environ.get("WINDIR", r"C:\Windows")
+    os.makedirs(os.path.join(root, "sources"), exist_ok=True)
+    os.makedirs(os.path.join(root, "boot"), exist_ok=True)
+    on_line("Copying the startup image to the stick (1 to 3 minutes)…")
+    shutil.copy(os.path.join(build_dir(), "boot.wim"), os.path.join(root, "sources", "boot.wim"))
+    sdi = next((x for x in (os.path.join(win, "Boot", "DVD", "EFI", "boot.sdi"), os.path.join(win, "Boot", "DVD", "PCAT", "boot.sdi"),
+                            os.path.join(win, "System32", "boot.sdi")) if os.path.exists(x)), None)
+    if not sdi:
+        return False, "boot.sdi was not found on this PC"
+    shutil.copy(sdi, os.path.join(root, "boot", "boot.sdi"))
+    mb = os.path.join(root, "EFI", "Microsoft", "Boot")
+    shutil.copytree(os.path.join(win, "Boot", "EFI"), mb, dirs_exist_ok=True, ignore=shutil.ignore_patterns("BCD*"))
+    if os.path.isdir(os.path.join(win, "Boot", "Fonts")):
+        shutil.copytree(os.path.join(win, "Boot", "Fonts"), os.path.join(mb, "Fonts"), dirs_exist_ok=True)
+    os.makedirs(os.path.join(root, "EFI", "Boot"), exist_ok=True)
+    shutil.copy(os.path.join(win, "Boot", "EFI", "bootmgfw.efi"), os.path.join(root, "EFI", "Boot", "bootx64.efi"))
+    on_line("Writing the boot list…")
+    bcd = os.path.join(mb, "BCD")
+    if os.path.exists(bcd):
+        os.remove(bcd)
+    st = f'bcdedit /store "{bcd}"'
+    for c in (f'bcdedit /createstore "{bcd}"', f"{st} /create {{bootmgr}} /d \"WinMend Rescue\"",
+              f"{st} /set {{bootmgr}} device boot", f"{st} /set {{bootmgr}} timeout 0",
+              f"{st} /create {{ramdiskoptions}} /d \"WinMend Rescue\"",
+              f"{st} /set {{ramdiskoptions}} ramdisksdidevice boot", f"{st} /set {{ramdiskoptions}} ramdisksdipath \\boot\\boot.sdi"):
+        code, _ = run(c)
+        if code:
+            return False, "Couldn't write the boot list: " + c.split(" /", 2)[-1]
+    code, out = run(f"{st} /create /d \"WinMend Rescue\" /application osloader")
+    g = re.search(r"\{[0-9a-fA-F-]{36}\}", out or "")
+    if code or not g:
+        return False, "Couldn't write the boot list (loader)"
+    g = g.group(0)
+    dev = "ramdisk=[boot]\\sources\\boot.wim,{ramdiskoptions}"
+    for c in (f"{st} /set {g} device {dev}", f"{st} /set {g} osdevice {dev}", f"{st} /set {g} path \\windows\\system32\\boot\\winload.efi",
+              f"{st} /set {g} systemroot \\windows", f"{st} /set {g} winpe yes", f"{st} /set {g} detecthal yes",
+              f"{st} /set {g} locale en-US", f"{st} /set {{bootmgr}} default {g}", f"{st} /displayorder {g}"):
+        code, _ = run(c)
+        if code:
+            return False, "Couldn't write the boot list: " + c.split(" /", 2)[-1]
+    return True, "The stick can start a PC"
+
+
+def check_stick(root, on_line):
+    need = [("EFI", "Boot", "bootx64.efi"), ("EFI", "Microsoft", "Boot", "BCD"), ("sources", "boot.wim"),
+            ("boot", "boot.sdi"), ("rescue.cmd",), ("WinMend", "WinMend.py")]
+    if DEMO:
+        return True, "All files are on the stick"
+    missing = ["\\".join(x) for x in need if not os.path.exists(os.path.join(root, *x))]
+    for x in need:
+        on_line(("OK      " if "\\".join(x) not in missing else "MISSING ") + root + "\\".join(x))
+    shutil.rmtree(build_dir(), ignore_errors=True)
+    return (not missing), "All files are on the stick" if not missing else "Missing: " + ", ".join(missing)
 
 
 class Job:
@@ -2353,7 +2484,7 @@ $o"""
         o, c = card(p)
         o.pack(fill="x")
         for n, t, l in [("1", "Plug in a USB stick", "8 GB or bigger. Everything on it will be erased."),
-                        ("2", "Click Make Rescue USB", "Windows' Recovery Drive tool opens. Untick 'Back up system files' (not needed, and it takes an hour). Click Next until Create. When it closes, WinMend adds itself to the stick."),
+                        ("2", "Click Make Rescue USB", "WinMend builds it by itself in 5 to 10 minutes. Watch each step in the Activity panel."),
                         ("3", "Start the broken PC from the USB", "Turn it on and tap the boot menu key (often F12, F11, Esc or F9). Pick the USB. "
                               "After about a minute, the WinMend Rescue menu opens by itself.")]:
             r = tk.Frame(c, bg=CARD, pady=6)
@@ -2366,6 +2497,7 @@ $o"""
         btn(c, "Make Rescue USB", self.make_usb, "primary", size=12, pady=10,
             tip="Opens Windows' Recovery Drive maker. When it's done, pick the stick and WinMend copies its rescue menu onto it.").pack(fill="x", pady=(12, 0))
         btn(c, "Already have a recovery USB? Add WinMend to it", self.add_to_usb, "link", bg=CARD, padx=0).pack(anchor="w", pady=(8, 0))
+        btn(c, "Or use Windows' Recovery Drive tool instead", self.make_usb_windows, "link", bg=CARD, padx=0).pack(anchor="w", pady=(2, 0))
         self.cmdline(c, "RecoveryDrive.exe · then copies WinMend\\rescue.cmd + WinMend.py to the stick")
         self.section(p, "On the broken PC")
         lbl(p, "Start from the USB. About a minute later, the WinMend Rescue menu opens by itself. Type a number and press Enter.", 10, wrap=760).pack(anchor="w")
@@ -2386,15 +2518,61 @@ $o"""
                  [lambda f: btn(f, "Open", lambda: self.show("bitlocker"), "normal", size=9, pady=4)])
 
     def make_usb(self):
-        """One button: Windows makes the recovery stick, then WinMend adds itself to it. No folder picking."""
+        """One button. WinMend builds the Rescue USB itself: no Windows tool, no backup question. Every step shows in the Activity panel."""
+        disks = usb_disks()
+        if isinstance(disks, dict):
+            disks = [disks]
+        if not disks:
+            messagebox.showinfo(APP, "Plug in a USB stick (8 GB or bigger), wait a few seconds, then click Make Rescue USB again.", parent=self.root)
+            return
+        disk = disks[0]
+        if len(disks) > 1:
+            names = "\n".join(f"{i + 1}. {d['name']}  {d['gb']} GB  {' '.join(x + ':' for x in d.get('letters') or [])}" for i, d in enumerate(disks))
+            from tkinter import simpledialog
+            k = simpledialog.askinteger(APP, "More than one USB stick is plugged in. Which one?\n\n" + names, parent=self.root,
+                                        minvalue=1, maxvalue=len(disks))
+            if not k:
+                return
+            disk = disks[k - 1]
+        where = " ".join(x + ":" for x in disk.get("letters") or []) or "no drive letter"
+        if not messagebox.askyesno(APP, f"Everything on this USB stick will be erased:\n\n{disk['name']}  ·  {disk['gb']} GB  ·  {where}\n\n"
+                                        "Make the WinMend Rescue USB on it? (About 5 to 10 minutes.)", icon="warning", parent=self.root):
+            return
+        found = {}
+
+        def prep(on_line):
+            ok, msg = format_usb(disk["n"], on_line)
+            if ok:
+                found["root"] = msg
+                return True, "Ready: " + msg
+            return False, msg
+
+        def need_root(fn):
+            def step(on_line):
+                if "root" not in found:
+                    return False, "Skipped: the stick wasn't prepared"
+                return fn(found["root"], on_line)
+            return step
+
+        self.job("Make Rescue USB", [
+            ("Copy Windows Recovery from this PC", "The small repair system Windows already has. No backup of your files.", get_winre),
+            ("Add the WinMend menu to it", "So the stick opens WinMend by itself on any PC.",
+             lambda on_line: add_winmend_to_wim(os.path.join(build_dir(), "boot.wim"), on_line) if not DEMO else (True, "Added")),
+            ("Erase and prepare the stick", f"{disk['name']} becomes one drive named WINMEND.", prep),
+            ("Make the stick able to start a PC", "Copies the startup files and writes the boot list.", need_root(write_boot_files)),
+            ("Add WinMend to the stick", "rescue.cmd and the WinMend folder go to the top of the stick.", need_root(copy_winmend_to)),
+            ("Check the stick", "Makes sure every file is really there.", need_root(check_stick))],
+            done_note="To use it: start the broken PC, tap the boot menu key (often F12, F11, Esc or F9) and pick the USB.")
+
+    def make_usb_windows(self):
+        """The old way, with Windows' own Recovery Drive tool (it asks about a system backup)."""
         before = {r: m for r, m, _ in recovery_sticks()}
         t0 = time.time()
         found = {}
 
         def make(on_line):
-            on_line("In Windows' Recovery Drive window: untick 'Back up system files to the recovery drive'. WinMend doesn't need that 30 GB backup. Then click Next, pick the stick, and click Create. Leave WinMend open.")
+            on_line("In Windows' Recovery Drive window: untick 'Back up system files to the recovery drive'. Then Next, pick the stick, Create.")
             run("start /wait RecoveryDrive.exe")
-            # Recovery Drive can hand off to a second copy of itself: wait until every copy is closed
             for _ in range(2880):
                 if DEMO or not recovery_drive_open():
                     break
@@ -2409,29 +2587,22 @@ $o"""
             new = [x for x in sticks if x[1] > t0 - 60 or before.get(x[0]) != x[1]]
             pick = (new or sticks or [None])[0]
             if not pick:
-                return False, "No recovery stick found. Did Windows finish making it? Then use 'Add WinMend to it'."
+                return False, "No recovery stick found. Did Windows finish making it?"
             found["root"] = pick[0]
             return True, f"Found {pick[0]} ({pick[2] or 'no name'})"
 
         def copy(on_line):
-            if "root" not in found:
-                return False, "Skipped: no stick"
-            if DEMO:
-                on_line("[demo] copy rescue.cmd and WinMend\\ to " + found["root"])
-                return True, "Added"
-            return copy_winmend_to(found["root"], on_line)
+            return copy_winmend_to(found["root"], on_line) if "root" in found else (False, "Skipped: no stick")
 
         def boot(on_line):
-            if "root" not in found:
-                return False, "Skipped: no stick"
-            return usb_boot_to_winmend(found["root"], on_line)
+            return usb_boot_to_winmend(found["root"], on_line) if "root" in found else (False, "Skipped: no stick")
 
-        self.job("Make Rescue USB", [
-            ("Make the recovery stick", "Windows' own tool. Untick 'Back up system files', then Next and Create. About 5 minutes.", make),
+        self.job("Make Rescue USB (Windows' tool)", [
+            ("Make the recovery stick", "Windows' own tool. Untick 'Back up system files', then Next and Create.", make),
             ("Find the stick", "WinMend finds the stick Windows just made.", find),
             ("Add WinMend to the stick", "rescue.cmd and the WinMend folder go to the top of the stick.", copy),
-            ("Make the stick open WinMend by itself", "No blue screens or typing. Takes 2 to 5 minutes.", boot)],
-            done_note="To test it: restart, tap the boot menu key and pick the USB.")
+            ("Make the stick open WinMend by itself", "Takes 2 to 5 minutes.", boot)],
+            done_note="To use it: start the broken PC, tap the boot menu key and pick the USB.")
 
     def add_to_usb(self):
         """For a recovery stick made earlier. Finds it by itself; asks only if there is more than one or none."""

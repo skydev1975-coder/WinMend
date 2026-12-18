@@ -186,6 +186,8 @@ Tested on Linux in a safe demo mode (nothing runs, every screen is checked).
 
 **Second real boot (desktop and MSI laptop):** the desktop opened the menu by itself. The MSI didn't: its USB stick gets a drive letter later than the desktop's, so the search failed and the fallback opened Windows' blue keyboard screen, which looked like WinMend "lost" to Windows. Waiting longer only moves the problem. The real fix doesn't depend on the hardware: the menu (`rescue.cmd`) now lives inside the stick's startup image (`X:\Windows\System32`), so it always starts. It looks for the stick only for saving the log and copying files, and checks again every time the menu shows. Windows Recovery opens only when you pick W.
 
+**No more backup question:** Windows' Recovery Drive tool always asks to "Back up system files" (about 30 GB), and has no switch to skip it. That confuses people, since WinMend itself is tiny. So WinMend now builds the stick itself, the same way Windows' own install sticks are built: copy this PC's Windows Recovery image (`winre.wim`), put the WinMend menu inside it, format the stick as FAT32, copy this PC's signed boot files (`bootmgfw.efi` as `EFI\Boot\bootx64.efi`, `boot.sdi`) and write a boot list (`BCD`) that starts the image from memory. Only USB disks are listed, never the Windows disk, and it asks before erasing.
+
 ---
 
 ## What the test PC taught us

@@ -50,7 +50,7 @@ The WinMend icon by the clock has quick fixes too: right-click it.
 
 ## PC won't start?
 
-On a working PC: **Rescue USB › Make Rescue USB**. Follow the steps in Windows' Recovery Drive window. When it closes, WinMend adds itself to the stick by itself.
+On a working PC: plug in a USB stick (8 GB or bigger) and click **Rescue USB › Make Rescue USB**. WinMend builds the stick by itself in 5 to 10 minutes and shows every step.
 
 On the broken PC: start from the USB (tap the boot menu key, often F12, F11, Esc or F9, and pick the USB). After about a minute, the WinMend Rescue menu opens by itself. It finds Windows by itself and can:
 
@@ -87,6 +87,7 @@ Nothing runs until you click a button. Every command below is written to the Rep
 | Zero AI | Sets Microsoft's own policy values for Copilot, Recall, Click to Do and AI in apps; removes the Copilot app | Undo settings button (old values are saved in `undo.json`) |
 | BitLocker: stop auto-encryption | `PreventDeviceEncryption = 1` | Undo settings button |
 | Safe Mode, Basic display, Startup menu | `bcdedit` plus a one-time RunOnce entry that switches it back after one restart | Automatic, or Cancel restart in the tray |
+| Make Rescue USB | Asks which USB stick, then erases it, copies this PC's Windows Recovery (turning Recovery off and on for a moment with `reagentc` so the file can be copied), this PC's boot files, and writes a boot list with `bcdedit /store` on the stick only | Format the stick again |
 | Add WinMend to the USB | Copies WinMend to the USB, then edits only the USB's startup image (`sources\boot.wim`) with `dism` so it opens the WinMend menu. The old start file is kept as `winpeshl.winmend-backup.ini` | Make the USB again with Windows' Recovery Drive tool |
 | Windows Recovery, BIOS | `reagentc /enable`, `shutdown /r /o` or `/fw` | Nothing to undo: a normal restart |
 | Network, printer, sound, Bluetooth fixes | `netsh winsock reset`, clears the print queue, restarts the service | Nothing to undo: services restart normally |
