@@ -152,6 +152,17 @@ Tested on Linux in a safe demo mode (nothing runs, every screen is checked).
 - **Last fix** card: the tester asked for WinMend to remember the last run and say what to do after it. WinMend now saves each fix's result (time, steps that worked, steps that didn't, restart needed). On the first start after a fix it scans by itself and shows that summary with one **Next:** line, worked out from the new scan: restart, the next button to click, "Reinstall Windows, keep my files" when the image repair failed, or "Nothing. Your PC is fixed."
 - Running every repair is still there as **Full repair (all fixes)** in All tools and the tray menu.
 
+## 1.1.2: the bug list that never loaded
+
+**What happened:** Update news showed "Click Check now to load the list" even after Check now, and the feed link said Page Not Found.
+
+**Why:** WinMend pointed to antiripple.github.io/winmend/feed.xml since 1.0.0, but that file was never put on the website. The app also handed people the RSS link, which a browser shows as raw code.
+
+**Fix**
+- The feed now exists on the website, with the current Windows 11 update bugs in plain words, from Microsoft's known-issues list. Every WinMend version reads it, no update needed.
+- A normal web page with the same list: antiripple.github.io/winmend/. "Read it anywhere" now opens that page.
+- A "Windows repair failed" bar on Health check with the fix that works (reinstall Windows, keep my files). It only shows after WinMend has really seen that failure, so healthy PCs don't get a scary message.
+
 ---
 
 ## What the test PC taught us
@@ -163,3 +174,4 @@ Tested on Linux in a safe demo mode (nothing runs, every screen is checked).
 5. **An ISO must be as new as the PC** to repair parts from monthly updates. If it isn't, "Fix problems using Windows Update" is the fix that works.
 6. **Test on real screens.** High-DPI and TV setups need scaled sizes and a text size control.
 7. **One button should mean one clear thing.** The button must say what it will do, and do only what the user needs. After a fix, show the result.
+8. **Ship what the app links to.** A link in the app is part of the app. Check it works before release.

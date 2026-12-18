@@ -1,5 +1,10 @@
 # WinMend changelog
 
+## 1.1.2 (Dec 18, 2026)
+- Update news: "Read it anywhere" now opens a normal web page with the update-bugs list (antiripple.github.io/winmend/), with Open in browser and Copy link. Before, it gave the RSS feed link, which browsers show as code.
+- The update-bugs list now works. The feed WinMend reads did not exist on the website before, so Check now never loaded any bugs.
+- New on Health check, after a Windows repair has failed (0x800f081f or 0x800f0915) in the last 30 days: a short bar with **Reinstall Windows, keep my files** and **Use a Windows ISO**. Tap the i for why. It doesn't show on PCs where the repair never failed.
+
 ## 1.1.1 (Dec 17, 2026)
 - The Health check button now does only what the scan found. One missing restore point shows **Make a restore point** (1 minute), not a 30-minute repair of everything. Several problems show **Fix 3 problems**, and the tip lists exactly what it will do.
 - After a fix, WinMend scans again by itself, so you see right away that the problem is gone.

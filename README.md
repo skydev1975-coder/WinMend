@@ -95,7 +95,7 @@ WinMend collects nothing and sends nothing. No account, no ads, no analytics. It
 
 - Windows Update, through Windows' own tools, when you run an update fix
 - api.github.com, to check for a newer WinMend version
-- antiripple.github.io, for the update-bugs list
+- antiripple.github.io, for the update-bugs list (also readable at https://antiripple.github.io/winmend/)
 
 Buttons that open a web page (Microsoft's download page, driver pages, your BitLocker key page) open it in your own browser.
 

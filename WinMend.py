@@ -10,7 +10,7 @@ import os, sys, json, time, queue, threading, subprocess, ctypes, datetime, re, 
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
-VERSION = "1.1.1"
+VERSION = "1.1.2"
 APP = "WinMend"
 
 # ---------- Support and links (shown in the app) ----------
@@ -21,7 +21,8 @@ SITE = "https://antiripple.github.io"
 GITHUB_REPO = "skydev1975-coder/WinMend"          # used by "Check for updates"
 REPO_URL = "https://github.com/" + GITHUB_REPO
 ISSUES_URL = REPO_URL + "/issues"
-FEED_URL = SITE + "/winmend/feed.xml"       # plain-words list of Windows update bugs
+FEED_URL = SITE + "/winmend/feed.xml"       # plain-words list of Windows update bugs (RSS, read by the app)
+BUGS_PAGE = SITE + "/winmend/"                # the same list as a normal web page
 AI_CHAT_URL = "https://claude.ai/new"
 
 IS_WIN = os.name == "nt"
@@ -1099,6 +1100,7 @@ class WinMend:
         if s is None:
             self.big_card(p, "Scan my PC", "Checks updates, system files, drives, startup, BitLocker and crashes. About 1 minute. Changes nothing.",
                           "Scan now", self.do_scan, tip="Only looks. Nothing is changed until you click a fix.")
+            self.repair_fail_bar(p)
         elif s == "busy":
             self.big_card(p, "Scanning…", "Checking updates, system files, drives and startup. About 1 minute.", None, None)
         else:
@@ -1130,6 +1132,7 @@ class WinMend:
                 text, action, tip = self.fix_button(probs)
                 self.big_card(p, plural(len(probs), "problem") + " found", " · ".join(x[0] for x in probs),
                               text, action, bg="#2a2213", border="#5a4620", color=GOLD, tip=tip)
+                self.repair_fail_bar(p)
             else:
                 self.big_card(p, "Your PC looks healthy", "No problems found. Nothing to fix. Scan again any time.", "Scan again", self.do_scan)
             if s.get("pxhlpa"):
@@ -1265,6 +1268,37 @@ $r"""
         if r.get("pxhlpa"):
             probs.append(("Old driver can cause restart loops", "pxhlpa"))
         return {"problems": probs, "tiles": tiles, "pxhlpa": r.get("pxhlpa"), "raw": r}
+
+    def repair_fail_bar(self, p):
+        """Shown only after WinMend saw the image repair fail for lack of clean files (0x800f081f / 0x800f0915)."""
+        last = state_get("no_source")
+        try:
+            if not last or (datetime.date.today() - datetime.date.fromisoformat(last)).days > 30:
+                return
+        except Exception:
+            return
+        o, c = card(p, "#2a2213", "#5a4620", 14, 10)
+        o.pack(fill="x", pady=(0, 10))
+        btn(c, "Use a Windows ISO", self.iso_repair, "normal", size=9, pady=4, padx=10,
+            tip="Works only if the ISO is as new as this PC. WinMend shows both versions so you know.").pack(side="right", padx=(8, 0))
+        btn(c, "Reinstall Windows, keep my files", self.reinstall_keep_files, "primary", size=9, pady=4, padx=10,
+            tip="Opens Settings > System > Recovery. Click 'Reinstall now' next to 'Fix problems using Windows Update'. "
+                "Keeps your files, apps and settings. About 1 hour.").pack(side="right")
+        t = tk.Frame(c, bg="#2a2213")
+        t.pack(side="left", fill="x", expand=True)
+        h = tk.Frame(t, bg="#2a2213")
+        h.pack(anchor="w")
+        when = datetime.date.fromisoformat(last).strftime("%b %d").replace(" 0", " ")
+        lbl(h, "Windows repair failed (" + when + ")", 10, GOLD, bold=True).pack(side="left")
+        info(h, "Windows repairs itself (DISM) with clean files from Windows Update. If Windows Update can't send them, "
+                "the repair fails (0x800f081f or 0x800f0915). A Windows ISO only helps if it's as new as the updates on this PC, "
+                "and most downloaded ISOs are older. The fix that always works: Windows' own reinstall, which puts a fresh copy "
+                "of Windows on top and keeps your files and apps.", "#2a2213").pack(side="left", padx=6)
+        lbl(t, "No clean repair files. A reinstall fixes it and keeps your files.", 9, "#f3d9a2", wrap=px(420)).pack(anchor="w")
+
+    def reinstall_keep_files(self):
+        self.open_settings("recovery")
+        self.toast("In Settings: click 'Reinstall now' next to 'Fix problems using Windows Update'.", 9000)
 
     def fix_button(self, probs):
         """The banner button does exactly what the scan found, nothing more."""
@@ -1759,12 +1793,13 @@ $o"""
         o.pack(fill="x")
         h = tk.Frame(c, bg=CARD)
         h.pack(fill="x")
-        lbl(h, "The same list as a free RSS feed anyone can follow, no WinMend needed.", 10, bg=CARD).pack(side="left")
-        info(h, "Add it to any RSS or news app on your phone or PC, like Feedly or Inoreader.").pack(side="left", padx=6)
+        lbl(h, "The same list on the web, no WinMend needed. Share it with anyone.", 10, bg=CARD).pack(side="left")
+        info(h, "The page also has an RSS link for news apps like Feedly or Inoreader, so new bugs come to you.").pack(side="left", padx=6)
         r = tk.Frame(c, bg=CARD)
         r.pack(fill="x", pady=(8, 0))
-        lbl(r, FEED_URL, 9, BLUE, mono=True, bg="#11161b", padx=8, pady=6).pack(side="left")
-        btn(r, "Copy link", lambda: (self.root.clipboard_clear(), self.root.clipboard_append(FEED_URL), self.toast("Feed link copied")), "normal", size=9).pack(side="left", padx=8)
+        lbl(r, BUGS_PAGE, 9, BLUE, mono=True, bg="#11161b", padx=8, pady=6).pack(side="left")
+        btn(r, "Open in browser", lambda: open_url(BUGS_PAGE), "primary", size=9).pack(side="left", padx=(8, 0))
+        btn(r, "Copy link", lambda: (self.root.clipboard_clear(), self.root.clipboard_append(BUGS_PAGE), self.toast("Link copied")), "normal", size=9).pack(side="left", padx=8)
 
     def release_health_url(self):
         ver = "26h2"
