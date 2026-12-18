@@ -67,6 +67,48 @@ auto-repair startup · undo stuck updates · repair system files · check the di
 
 One engine, Huorong, flags it as "KillWin". That's a false alarm: it reacts to the commands a repair tool has to use, like `bcdedit` and `shutdown /r` for Safe Mode and Recovery, `chkdsk` and `manage-bde` for BitLocker. Each one only runs when you click its button. The full code is in `WinMend.py`, so you can check every line yourself.
 
+## What WinMend changes on your PC
+
+Nothing runs until you click a button. Every command below is written to the Repair log (`C:\ProgramData\WinMend\Repair log.txt`) with its full output.
+
+| Button | What it runs | How to undo |
+|---|---|---|
+| Make a restore point | `Checkpoint-Computer` (turns System Restore on for C: if it was off, and allows more than one restore point a day) | Delete it in System Protection |
+| Repair the Windows image | `DISM /Online /Cleanup-Image /RestoreHealth` | Nothing to undo: it only replaces damaged Windows parts |
+| Check system files | `sfc /scannow` | Nothing to undo: it only replaces damaged Windows files |
+| Reset Windows Update | Stops the update services, renames `SoftwareDistribution` and `catroot2` to `.old` (deleting older `.old` copies first), starts the services again | Windows rebuilds both folders by itself |
+| Sync the clock | `w32tm /resync` with time.windows.com, or sets the time from microsoft.com if time servers are blocked | Settings > Time and language |
+| Free up space | `DISM /StartComponentCleanup` and deletes temp files | Nothing to undo: temp files only |
+| Check the disk | `chkdsk C: /scan` (fix: `chkdsk C: /f /r` on the next restart) | Nothing to undo |
+| Undo last update | `Remove-WindowsPackage` for the newest cumulative update | Install it again from Windows Update |
+| Pause updates | Sets the pause dates Windows Settings uses | Resume updates button |
+| Zero AI | Sets Microsoft's own policy values for Copilot, Recall, Click to Do and AI in apps; removes the Copilot app | Undo settings button (old values are saved in `undo.json`) |
+| BitLocker: stop auto-encryption | `PreventDeviceEncryption = 1` | Undo settings button |
+| Safe Mode, Basic display, Startup menu | `bcdedit` plus a one-time RunOnce entry that switches it back after one restart | Automatic, or Cancel restart in the tray |
+| Windows Recovery, BIOS | `reagentc /enable`, `shutdown /r /o` or `/fw` | Nothing to undo: a normal restart |
+| Network, printer, sound, Bluetooth fixes | `netsh winsock reset`, clears the print queue, restarts the service | Nothing to undo: services restart normally |
+| Turn off the old disc driver | `sc config PxHlpa64 start= disabled` (Microsoft known issue) | `sc config PxHlpa64 start= system` |
+
+## No tracking
+
+WinMend collects nothing and sends nothing. No account, no ads, no analytics. It connects to only three places:
+
+- Windows Update, through Windows' own tools, when you run an update fix
+- api.github.com, to check for a newer WinMend version
+- antiripple.github.io, for the update-bugs list
+
+Buttons that open a web page (Microsoft's download page, driver pages, your BitLocker key page) open it in your own browser.
+
+## Check your download
+
+Each release lists the SHA-256 fingerprint of its zip. To check yours, open PowerShell in your Downloads folder and run:
+
+```
+Get-FileHash WinMend1.1.1.zip
+```
+
+The number must match the one on the release page. If it doesn't, don't run it and download it again from GitHub.
+
 ## How it was built
 
 Every bug found while testing on a real PC, why it happened and how it was fixed: [DEVLOG.md](DEVLOG.md). Short version: [CHANGELOG.md](CHANGELOG.md).
