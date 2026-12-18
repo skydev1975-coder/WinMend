@@ -1,0 +1,164 @@
+@echo off
+rem WinMend Rescue - fixes a PC that won't start. Runs from the Windows Recovery Command Prompt.
+rem Free and open source. Made by skyDev - https://antiripple.github.io
+setlocal enabledelayedexpansion
+title WinMend Rescue
+color 0A
+set "USB=%~d0"
+set "LOGF=%USB%\WinMend_rescue_log.txt"
+
+:find
+set "WIN="
+for %%d in (C D E F G H I J K L M N O P Q R S T U V W Y Z) do (
+  if not defined WIN if exist "%%d:\Windows\System32\config\SYSTEM" set "WIN=%%d"
+)
+
+:menu
+cls
+echo.
+echo   ==================  WinMend Rescue  ==================
+echo.
+if defined WIN (
+  echo   Windows found on drive %WIN%:
+  echo   In Recovery, drive letters change, so %WIN%: may be your usual C: drive.
+) else (
+  echo   Windows NOT found. The drive may be locked by BitLocker.
+  echo   Pick 7 to unlock it.
+)
+echo.
+echo   [1] Auto-repair startup  (recommended: runs 2, 5 and 3)
+echo   [2] Undo stuck updates
+echo   [3] Repair system files
+echo   [4] Check and fix the disk
+echo   [5] Rebuild boot files
+echo   [6] Show why it failed
+echo   [7] Unlock a BitLocker drive
+echo   [8] Copy my files to this USB
+echo   [9] Restart the PC
+echo   [0] Exit to Command Prompt
+echo.
+echo   Support WinMend:  buymeacoffee.com/skydev1975n
+echo.
+set "c="
+set /p "c=  Type a number and press Enter (Enter alone = 1): "
+if "%c%"=="" set "c=1"
+if "%c%"=="0" exit /b
+if "%c%"=="9" wpeutil reboot & exit /b
+if "%c%"=="7" goto unlock
+if not defined WIN (echo. & echo   Windows not found. Unlock the drive first [7]. & pause & goto menu)
+if "%c%"=="1" goto auto
+if "%c%"=="2" goto revert
+if "%c%"=="3" goto sfc
+if "%c%"=="4" goto disk
+if "%c%"=="5" goto boot
+if "%c%"=="6" goto why
+if "%c%"=="8" goto copy
+goto menu
+
+:auto
+echo.
+echo   Auto-repair: undo stuck updates, rebuild boot files, repair system files.
+echo   This can take 20-40 minutes. Don't turn the PC off.
+call :do_revert
+call :do_boot
+call :do_sfc
+echo.
+echo   Done. Pick 9 to restart and see if Windows starts.
+pause
+goto menu
+
+:revert
+call :do_revert
+pause
+goto menu
+
+:sfc
+call :do_sfc
+pause
+goto menu
+
+:boot
+call :do_boot
+pause
+goto menu
+
+:disk
+echo.
+echo   Checking and fixing drive %WIN%: ...
+echo [%date% %time%] chkdsk %WIN%: /f >> "%LOGF%"
+chkdsk %WIN%: /f
+pause
+goto menu
+
+:why
+echo.
+set "SRT=%WIN%:\Windows\System32\LogFiles\Srt\SrtTrail.txt"
+if exist "%SRT%" (
+  echo   From Windows' Automatic Repair log. Look for "Root cause found":
+  echo.
+  findstr /i /c:"Root cause" /c:"Repair action" /c:"Result" /c:"Error code" "%SRT%"
+  echo.
+  echo   Tip: "Boot critical file ... is corrupt"  = pick 3 or 5
+  echo        "A recently serviced boot binary"    = pick 2
+  echo        "Boot configuration is corrupt"       = pick 5
+) else (
+  echo   No Automatic Repair log was found.
+)
+pause
+goto menu
+
+:unlock
+echo.
+echo   Drives and their state:
+manage-bde -status | findstr /i /c:"Volume " /c:"Lock Status"
+echo.
+set "L="
+set /p "L=  Type the letter of the locked drive (for example C): "
+if "%L%"=="" goto menu
+manage-bde -protectors -get %L%: -Type RecoveryPassword | findstr /i "ID"
+echo.
+echo   On your phone, go to aka.ms/myrecoverykey and find the key with this ID.
+set "K="
+set /p "K=  Type the 48-digit recovery key (with dashes): "
+if "%K%"=="" goto menu
+manage-bde -unlock %L%: -RecoveryPassword %K%
+echo [%date% %time%] unlock %L%: >> "%LOGF%"
+goto find
+
+:copy
+echo.
+set "DEST=%USB%\Saved files"
+echo   Copying Desktop, Documents and Pictures to %DEST% ...
+for /d %%u in ("%WIN%:\Users\*") do (
+  if exist "%%u\Desktop" robocopy "%%u\Desktop" "%DEST%\%%~nxu\Desktop" /E /R:1 /W:1 /NFL /NDL /NP
+  if exist "%%u\Documents" robocopy "%%u\Documents" "%DEST%\%%~nxu\Documents" /E /R:1 /W:1 /NFL /NDL /NP
+  if exist "%%u\Pictures" robocopy "%%u\Pictures" "%DEST%\%%~nxu\Pictures" /E /R:1 /W:1 /NFL /NDL /NP
+)
+echo   Done. Your files are in "%DEST%".
+pause
+goto menu
+
+rem ----- helpers -----
+:do_revert
+echo.
+echo   Undoing stuck updates on %WIN%: ...
+echo [%date% %time%] dism revertpendingactions %WIN%: >> "%LOGF%"
+dism /Image:%WIN%:\ /Cleanup-Image /RevertPendingActions
+if exist "%WIN%:\Windows\WinSxS\pending.xml" ren "%WIN%:\Windows\WinSxS\pending.xml" pending.xml.winmend
+exit /b
+
+:do_boot
+echo.
+echo   Saving a copy of the boot list to the USB first...
+bcdedit /export "%USB%\WinMend_bcd_backup" >nul 2>&1
+echo   Rebuilding boot files for Windows on %WIN%: ...
+echo [%date% %time%] bcdboot %WIN%:\Windows /f ALL >> "%LOGF%"
+bcdboot %WIN%:\Windows /f ALL
+exit /b
+
+:do_sfc
+echo.
+echo   Repairing system files on %WIN%: (15-30 minutes) ...
+echo [%date% %time%] sfc offline %WIN%: >> "%LOGF%"
+sfc /scannow /offbootdir=%WIN%:\ /offwindir=%WIN%:\Windows
+exit /b

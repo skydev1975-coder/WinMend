@@ -1,0 +1,64 @@
+# WinMend changelog
+
+## 1.1.0 (Dec 17, 2026)
+- New: text size buttons (A− and A+) at the top, from 80% to 250%. Also Ctrl and +, Ctrl and −, and Ctrl and 0, plus "Bigger text" and "Smaller text" in the tray menu. WinMend remembers your choice. Great for 4K screens and TVs.
+- Full grammar and wording pass on every screen, tip and message, and on the USB rescue menu.
+- "1 updates", "2 drive(s)" and similar now read correctly ("1 update", "2 drives").
+
+## 1.0.10 (Dec 17, 2026)
+- Fixed: on screens with Windows scaling above 100% (like 150% or 200%), the left menu was cut off and text wrapped too early. The menu, the Activity panel and text widths now grow with your screen scale.
+
+## 1.0.9 (Dec 17, 2026)
+- Fixed: "Repair using a Windows ISO" said Done even when the repair failed. It now reports the real result.
+- The ISO repair shows the ISO's version next to this PC's, and warns when the ISO is older.
+- When the ISO can't fix it either, WinMend offers the last fix: "Reinstall Windows, keep my files" (Windows' own repair that keeps files, apps and settings), and explains your PC still works fine.
+- Fix everything remembers this too and points straight to the reinstall instead of repeating repairs that can't work.
+
+## 1.0.8 (Dec 17, 2026)
+- Sync the clock: if time servers are blocked (some routers and VPNs do this), WinMend checks your clock against microsoft.com instead. If it's right, the step passes. If it's wrong, WinMend sets it.
+
+## 1.0.7 (Dec 17, 2026)
+- WinMend checks if a repair from earlier (DISM, file check, disk check) is still running in the background, and asks you to wait or restart instead of starting a second one that would fail.
+- Reset Windows Update waits until the update service has really stopped. If Windows is busy, it says so plainly and doesn't leave things half reset.
+- Sync the clock: fixed the order of steps that caused error 0x80070426.
+- Fix everything also remembers repair-file failures from older WinMend versions, using the Repair log.
+- Closing WinMend during a fix now explains that Windows' repair tool keeps running in the background.
+
+## 1.0.6 (Dec 17, 2026)
+- Fix everything remembers when Windows Update couldn't supply repair files. For 7 days it skips that 15-minute step and points straight to "Repair using a Windows ISO". A successful ISO repair clears this.
+- Sync the clock restarts the time service, waits for it, and tries up to 3 times. If it still can't sync, it says your network may block time servers.
+
+## 1.0.5 (Dec 17, 2026)
+- Check the disk progress now updates on one line too, instead of filling the Repair log.
+
+## 1.0.4 (Dec 17, 2026)
+- Fixed: the BitLocker page couldn't read the drive's status or key (a quoting bug made the check fail).
+- Sync the clock now uses Microsoft's time server and only says Done when the clock really synced.
+- Buttons that open Windows Settings show "Opening…" right away, since Settings can be slow to appear.
+
+## 1.0.3 (Dec 17, 2026)
+- Exit asks first if a fix is still running, so a repair isn't stopped halfway.
+- A step that was stopped early now says "Stopped before it finished" instead of a long number.
+- Open folder in the Repair log opens straight away and no longer logs a false "exit 1".
+
+## 1.0.2 (Dec 17, 2026)
+- New Activity panel attached to the right side of WinMend: the fix steps and the Repair log in one place, so you see everything that happens. No more separate window.
+- The window grows to make room for the panel, and Hide puts it away. Fixes keep running.
+- Repair log in the left menu now opens the panel.
+- Long fixes show short step rows; rest the mouse on a step to read what it does.
+
+## 1.0.1 (Dec 17, 2026)
+- Fix everything now resets Windows Update and syncs the clock before repairing the Windows image, because the repair downloads its files through Windows Update.
+- Errors are shown in plain words with the real code (for example "Couldn't find clean repair files (0x800F0915)") instead of a long number.
+- When Windows can't get repair files, WinMend offers "Repair using a Windows ISO" right away, and opens Microsoft's free download page if you don't have one.
+- Details no longer fill up with hundreds of progress lines: DISM and SFC progress updates on one line.
+
+## 1.0.0 (Dec 17, 2026)
+- First release.
+- Health check and Fix everything.
+- All tools, Drive health with Write watch, Fix updates, Update news with Check for updates.
+- Zero AI, Remove apps, BitLocker safety, Devices, Clean up Windows.
+- Rescue USB with the WinMend Rescue menu (rescue.cmd).
+- Go back in time, Crash log with Ask AI report, Boot options, Repair log.
+- Simple and Advanced modes, tips on every button, tray icon with quick fixes.
+- Support links always visible: Buy me a coffee, Donate by card, Bitcoin.

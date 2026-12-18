@@ -1,0 +1,152 @@
+# WinMend development log
+
+How WinMend was built and tested, in order. Every problem here came from a real test run on a Windows 11 26H2 PC (build 26300.10253) on December 17, 2026. Each entry says what went wrong, why, and how it was fixed.
+
+For the short version, see [CHANGELOG.md](CHANGELOG.md).
+
+---
+
+## The idea
+
+People on Reddit (r/Windows, r/WindowsHelp, r/FuckMicrosoft) keep hitting the same Windows 11 problems: updates that fail, PCs stuck in repair loops, BitLocker lock-outs, AI features they never asked for, apps that won't uninstall. The fixes exist inside Windows, but they're hidden behind commands most people don't know.
+
+WinMend puts those fixes behind plain buttons. Every button runs Windows' own tools (DISM, SFC, chkdsk, bcdedit, manage-bde, PowerShell), makes a restore point first, and writes everything to a Repair log.
+
+Before any code, the whole app was designed as a clickable mockup: every screen, with tooltips and a Simple/Advanced switch. The Problem list board maps each real Reddit problem to the screen that fixes it.
+
+---
+
+## 1.0.0: first build
+
+Built from the mockup: Health check, Fix everything, All tools, Drive health with Write watch, Fix updates, Update news with Check for updates, Zero AI, Remove apps, BitLocker, Devices, Clean up Windows, Rescue USB (with rescue.cmd), Go back in time, Crash log, Boot options and Repair log. Also Simple/Advanced mode, a tip on every button, a tray icon and support links on every screen.
+
+Tested on Linux in a safe demo mode (nothing runs, every screen is checked).
+
+## 1.0.1: first real run
+
+**What happened**
+- "Repair the Windows image" failed with **code 2148469013**.
+- The details box filled with hundreds of lines like `[====63.0%====]` and `Verification 22% complete.`
+
+**Why**
+- 2148469013 is **0x800F0915**: "The repair content could not be found anywhere." DISM downloads clean parts through Windows Update, but Fix everything ran DISM *before* resetting Windows Update, so it had no working source.
+- DISM and SFC redraw their progress on one line, and WinMend saved every redraw as a new line.
+- The error number was shown raw, with no next step.
+
+**Fix**
+- New order: restore point, **Reset Windows Update**, sync the clock, *then* repair the image.
+- Errors are shown in plain words with the hex code: "Couldn't find clean repair files (0x800F0915)".
+- Progress lines replace each other instead of piling up.
+- When repair files can't be found, a gold box offers **Repair using a Windows ISO** right away.
+
+## 1.0.2: Activity panel
+
+**Request:** see 100% of what's going on, and combine the "Fixing your PC" window with the Repair log.
+
+**Fix:** the separate window became an **Activity panel** docked on the right side of WinMend: the steps at the top, the live Repair log below. The window grows to make room for it. Long fixes use short step rows, with the details in tooltips.
+
+## 1.0.3: closing during a fix
+
+**What happened:** the log showed `sfc /scannow` ending with **exit 1073807364**.
+
+**Why:** that's 0x40010004. The system file check was stopped because WinMend was closed while it ran. "Open folder" also logged a false `exit 1`, because explorer.exe always returns 1.
+
+**Fix**
+- Exit asks first if a fix is still running.
+- 0x40010004 shows as "Stopped before it finished".
+- Open folder uses Windows directly and no longer logs a fake error.
+
+## 1.0.4: BitLocker page bug and clock
+
+**What happened**
+- The BitLocker check ended with **exit 1**, so the page couldn't read the drive's status or key.
+- "Sync the clock" said **Done**, but Windows had answered "The computer did not resync because no time data was available."
+- "Show optional updates" was clicked 4 times in a row.
+
+**Why**
+- A quoting mistake: the script had `\"` inside it, which PowerShell can't read.
+- WinMend only looked at the exit code, which was 0 even though the sync failed.
+- Windows Settings takes a few seconds to open, with no sign that anything is happening.
+
+**Fix**
+- Fixed the quoting (later confirmed working: the same check now ends with exit 0).
+- The clock step reads Windows' answer and only says Done if the sync really worked.
+- Settings buttons show "Opening Windows Settings…" right away.
+
+## 1.0.5: chkdsk progress
+
+**What happened:** Check the disk filled the log with about 60 `Progress: … done` lines.
+
+**Fix:** that progress format is now recognized too and updates on one line.
+
+## 1.0.6: repeating a repair that can't work
+
+**What happened:** Fix everything ran the 15-minute image repair again, and it failed again with 0x800F0915. The clock still couldn't sync.
+
+**Why:** WinMend didn't remember that the online repair had already failed for lack of repair files. Windows also needs a few seconds after setting up the time service before it can sync.
+
+**Fix**
+- WinMend remembers a "no repair files" failure for 7 days and skips that step, pointing straight to **Repair using a Windows ISO**.
+- The clock step restarts the time service, waits, and tries up to 3 times.
+
+## 1.0.7: two repairs at once
+
+**What happened:** Reset Windows Update failed with "could not be stopped" and "Access is denied".
+
+**Why:** WinMend had been closed while DISM was running. Windows' repair tool keeps going in the background, so when WinMend was opened again, two repairs were running at once and Windows Update was busy. The log also showed error **0x80070426** in the clock step: the time service was configured while it was stopped.
+
+**Fix**
+- Before any repair, WinMend checks if DISM, SFC or chkdsk is still running, and asks you to wait or restart instead of starting a second one. Confirmed on the real PC: it blocked 3 attempts while the old DISM was still running.
+- Reset Windows Update waits until the update service has really stopped, and says so in plain words if Windows is busy.
+- Fixed the order of the clock commands.
+- WinMend reads the Repair log from older versions to remember earlier failures.
+
+## 1.0.8: time servers blocked
+
+**What happened:** even with the right order and 3 tries, the clock never synced.
+
+**Why:** the network blocks time servers. Some routers and VPNs do this.
+
+**Fix:** when time servers don't answer, WinMend checks the clock against microsoft.com instead. On the test PC it was only 18 seconds off, so the step now says "Clock is correct" instead of a false failure. If the clock were wrong, WinMend would set it.
+
+## 1.0.9: the ISO repair said Done when it failed
+
+**What happened:** "Repair using a Windows ISO" failed with 0x800F0915 but showed **Done**.
+
+**Why**
+- The script's last command was "unmount the ISO", which worked, and WinMend read that result instead of DISM's.
+- The ISO from Microsoft is build **26300.9457**, and the PC is **26300.10253**. The damaged parts came from monthly updates installed after the ISO was made, so the ISO doesn't have them. Microsoft only offers the 9457 ISO for download.
+
+**Fix**
+- The ISO repair reports DISM's real result.
+- It shows the ISO's version next to the PC's and warns when the ISO is older.
+- When the ISO can't fix it either, WinMend offers the last fix: **Reinstall Windows, keep my files** (Settings › Recovery › Fix problems using Windows Update). It keeps files, apps and settings.
+
+**Result on the test PC:** Windows downloaded "Windows 11, version 26H2 (repair version)" and reinstalled on top, keeping all files.
+
+## 1.0.10: high-DPI screens
+
+**What happened:** on a screen with Windows scaling above 100%, the left menu was cut off ("Health c", "Drive hea") and text wrapped too early.
+
+**Why:** Windows made the text bigger, but the menu width, panel width and text-wrap widths were fixed pixel numbers.
+
+**Fix:** WinMend measures the screen's scale at start and grows every fixed size to match. Tested on a simulated 150% screen.
+
+## 1.1.0: text size and grammar
+
+**Request:** text is hard to read on a 4K 60-inch TV at 3840×2160. Add a way to make it bigger, and check the grammar everywhere.
+
+**Fix**
+- **A− / A+** buttons at the top (80% to 250%), Ctrl and + / − / 0, and "Bigger text" / "Smaller text" in the tray. WinMend remembers the size. Tested on a simulated 4K screen at 100%, 200% and 250%.
+- Full grammar pass on about 680 lines of text: plurals ("1 update", not "1 update(s)"), clumsy wording, one word for one thing ("restore point" everywhere), US spelling. The same pass covered the USB rescue menu and the README.
+
+---
+
+## What the test PC taught us
+
+1. **Order matters.** Reset Windows Update before repairing the image, because the repair downloads through it.
+2. **Exit codes lie.** Read what Windows actually says (clock sync, ISO repair), not just the last command's code.
+3. **Closing the app doesn't stop Windows' tools.** Check for leftover repairs before starting new ones.
+4. **Don't repeat what can't work.** Remember failures and point to the next fix.
+5. **An ISO must be as new as the PC** to repair parts from monthly updates. If it isn't, "Fix problems using Windows Update" is the fix that works.
+6. **Test on real screens.** High-DPI and TV setups need scaled sizes and a text size control.
