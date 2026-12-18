@@ -152,26 +152,33 @@ if not defined USB (
   goto menu
 )
 set "DEST=%USB%\Saved files"
-if not exist "%WINDIR%\System32\robocopy.exe" (
-  echo   Copying with xcopy ...
-  for /d %%u in ("%WIN%:\Users\*") do (
-    if exist "%%u\Desktop" xcopy "%%u\Desktop" "%DEST%\%%~nxu\Desktop\" /E /I /C /H /Y /Q
-    if exist "%%u\Documents" xcopy "%%u\Documents" "%DEST%\%%~nxu\Documents\" /E /I /C /H /Y /Q
-    if exist "%%u\Pictures" xcopy "%%u\Pictures" "%DEST%\%%~nxu\Pictures\" /E /I /C /H /Y /Q
-  )
-  echo   Done. Your files are in "%DEST%".
-  pause
-  goto menu
-)
-echo   Copying Desktop, Documents and Pictures to %DEST% ...
+set "BAD=0"
+echo   Saving Desktop, Documents and Pictures to the USB stick.
+echo   This can take a while if there are many files. Please wait...
+echo.
 for /d %%u in ("%WIN%:\Users\*") do (
-  if exist "%%u\Desktop" robocopy "%%u\Desktop" "%DEST%\%%~nxu\Desktop" /E /R:1 /W:1 /NFL /NDL /NP
-  if exist "%%u\Documents" robocopy "%%u\Documents" "%DEST%\%%~nxu\Documents" /E /R:1 /W:1 /NFL /NDL /NP
-  if exist "%%u\Pictures" robocopy "%%u\Pictures" "%DEST%\%%~nxu\Pictures" /E /R:1 /W:1 /NFL /NDL /NP
+  if /i not "%%~nxu"=="Public" if /i not "%%~nxu"=="Default" if /i not "%%~nxu"=="Default User" if /i not "%%~nxu"=="All Users" (
+    call :save "%%u" "%%~nxu" Desktop
+    call :save "%%u" "%%~nxu" Documents
+    call :save "%%u" "%%~nxu" Pictures
+  )
 )
-echo   Done. Your files are in "%DEST%".
+echo.
+if "%BAD%"=="0" (echo   Done. Your files are on the USB stick, in the folder "Saved files".) else (echo   Done, but some files could not be copied. The rest are on the USB stick, in "Saved files".)
 pause
 goto menu
+
+:save
+if not exist "%~1\%~3" exit /b
+echo   Saving %~2\%~3 ...
+if exist "%WINDIR%\System32\robocopy.exe" (
+  robocopy "%~1\%~3" "%DEST%\%~2\%~3" /E /R:1 /W:1 /NFL /NDL /NP /NJH /NJS >nul 2>&1
+  if errorlevel 8 set "BAD=1"
+) else (
+  xcopy "%~1\%~3" "%DEST%\%~2\%~3\" /E /I /C /H /Y /Q >nul 2>&1
+  if errorlevel 1 set "BAD=1"
+)
+exit /b
 
 rem ----- helpers -----
 :findusb
