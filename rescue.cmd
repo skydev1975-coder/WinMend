@@ -96,7 +96,13 @@ set "SRT=%WIN%:\Windows\System32\LogFiles\Srt\SrtTrail.txt"
 if exist "%SRT%" (
   echo   From Windows' Automatic Repair log. Look for "Root cause found":
   echo.
-  findstr /i /c:"Root cause" /c:"Repair action" /c:"Result" /c:"Error code" "%SRT%"
+  for /f "delims=" %%l in ('type "%SRT%"') do (
+    set "ln=%%l"
+    if not "!ln:Root cause=!"=="!ln!" echo   !ln!
+    if not "!ln:Repair action=!"=="!ln!" echo   !ln!
+    if not "!ln:Result=!"=="!ln!" echo   !ln!
+    if not "!ln:Error code=!"=="!ln!" echo   !ln!
+  )
   echo.
   echo   Tip: "Boot critical file ... is corrupt"  = pick 3 or 5
   echo        "A recently serviced boot binary"    = pick 2
@@ -110,12 +116,24 @@ goto menu
 :unlock
 echo.
 echo   Drives and their state:
-manage-bde -status | findstr /i /c:"Volume " /c:"Lock Status"
+if not exist "%WINDIR%\System32\manage-bde.exe" (
+  echo   This recovery system has no BitLocker tool. Pick W, then Troubleshoot: Windows asks for the key there.
+  pause
+  goto menu
+)
+for /f "delims=" %%l in ('manage-bde -status 2^>nul') do (
+  set "ln=%%l"
+  if not "!ln:Volume =!"=="!ln!" echo   !ln!
+  if not "!ln:Lock Status=!"=="!ln!" echo   !ln!
+)
 echo.
 set "L="
 set /p "L=  Type the letter of the locked drive (for example C): "
 if "%L%"=="" goto menu
-manage-bde -protectors -get %L%: -Type RecoveryPassword | findstr /i "ID"
+for /f "delims=" %%l in ('manage-bde -protectors -get %L%: -Type RecoveryPassword 2^>nul') do (
+  set "ln=%%l"
+  if not "!ln:ID:=!"=="!ln!" echo   !ln!
+)
 echo.
 echo   On your phone, go to aka.ms/myrecoverykey and find the key with this ID.
 set "K="
@@ -134,6 +152,17 @@ if not defined USB (
   goto menu
 )
 set "DEST=%USB%\Saved files"
+if not exist "%WINDIR%\System32\robocopy.exe" (
+  echo   Copying with xcopy ...
+  for /d %%u in ("%WIN%:\Users\*") do (
+    if exist "%%u\Desktop" xcopy "%%u\Desktop" "%DEST%\%%~nxu\Desktop\" /E /I /C /H /Y /Q
+    if exist "%%u\Documents" xcopy "%%u\Documents" "%DEST%\%%~nxu\Documents\" /E /I /C /H /Y /Q
+    if exist "%%u\Pictures" xcopy "%%u\Pictures" "%DEST%\%%~nxu\Pictures\" /E /I /C /H /Y /Q
+  )
+  echo   Done. Your files are in "%DEST%".
+  pause
+  goto menu
+)
 echo   Copying Desktop, Documents and Pictures to %DEST% ...
 for /d %%u in ("%WIN%:\Users\*") do (
   if exist "%%u\Desktop" robocopy "%%u\Desktop" "%DEST%\%%~nxu\Desktop" /E /R:1 /W:1 /NFL /NDL /NP

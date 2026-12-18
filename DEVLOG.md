@@ -190,6 +190,8 @@ Tested on Linux in a safe demo mode (nothing runs, every screen is checked).
 
 **Confirmed on real PCs:** the stick built by 1.1.5 opened the WinMend Rescue menu by itself on both the desktop and the MSI GF65 laptop, with no blue screens and no typing. The system file repair ran from it and finished.
 
+The same test found one more bug: option 7 (Unlock a BitLocker drive) stopped with "'findstr' is not recognized". Windows Recovery is a smaller Windows without findstr. Options 6 and 7 now pick out the lines they need with cmd itself, and option 8 falls back to xcopy if robocopy is missing.
+
 ---
 
 ## What the test PC taught us
