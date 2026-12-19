@@ -4,6 +4,14 @@
 
 Free and open source. One readable Python file, so you can see exactly what it does.
 
+> **Windows won't start? Your files are probably still there.**
+>
+> Most PCs that won't start have a bad update, broken startup files or damaged system files. The drive itself is fine. The WinMend Rescue USB starts the PC from the stick instead of Windows, finds your drive, and saves your Desktop, Documents, Downloads, Pictures, Videos, Music and OneDrive to the stick, **before** you try any repair. Files of any size fit, even big videos and AI models.
+>
+> It can't save them if the drive is locked by BitLocker and you don't have the key (option 7 unlocks it if you do), if the drive is physically dying, if the PC's disk needs a driver the stick doesn't have (making the stick on the same PC model avoids this), or if OneDrive files are online-only (those are safe in the cloud).
+>
+> **Tip:** make the Rescue USB today, while your PC works. See [PC won't start?](#pc-wont-start)
+
 ## Support WinMend
 
 WinMend is free. If it saved your PC or your files, you can help keep it going:
