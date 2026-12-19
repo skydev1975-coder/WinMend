@@ -92,7 +92,7 @@ If the menu doesn't open by itself (a USB made with an older WinMend): Troublesh
 - Settings changes have Undo. Everything is written to the Repair log (`C:\ProgramData\WinMend`).
 - Nothing is downloaded from strange sites. The only internet use: Windows Update, the update check on GitHub, and the update-bugs list.
 
-**Virus scan:** [54 of 55 antivirus engines found nothing](https://www.virustotal.com/gui/file/d2bf431d08db2e822ed4d243345a9170f242ef6040d8648bc8358b3117b3194f) on VirusTotal, including Microsoft Defender, Kaspersky, ESET, Malwarebytes, Norton (Symantec), Avast and AVG.
+**Virus scan (WinMend 1.2.0):** [63 of 64 antivirus engines found nothing](https://www.virustotal.com/gui/file/92efec89da7e15931f60a43477b327a312a4a3b97534dbf6d6fe3a71fef5a44c) on VirusTotal, including Microsoft, Kaspersky, ESET, Malwarebytes, BitDefender, Avast and AVG.
 
 One engine, Huorong, flags it as "KillWin". That's a false alarm: it reacts to the commands a repair tool has to use, like `bcdedit` and `shutdown /r` for Safe Mode and Recovery, `chkdsk` and `manage-bde` for BitLocker. Each one only runs when you click its button. The full code is in `WinMend.py`, so you can check every line yourself.
 
