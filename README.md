@@ -50,6 +50,16 @@ The WinMend icon by the clock has quick fixes too: right-click it.
 
 ## PC won't start?
 
+**On a working PC**, WinMend builds the Rescue USB by itself and shows every step:
+
+![Make Rescue USB in WinMend: 6 of 6 steps worked](screenshots/winmend-rescue-usb.png)
+
+**On the broken PC**, the stick opens the WinMend Rescue menu by itself (real photos from a test laptop):
+
+![WinMend Rescue menu after starting from the USB](screenshots/rescue-menu.jpg)
+
+![Copy my files: 29.7 GB saved to the USB, folder by folder](screenshots/rescue-copy-done.jpg)
+
 On a working PC: plug in a USB stick (8 GB or bigger) or a USB SSD, and click **Rescue USB › Make Rescue USB**. WinMend builds the stick by itself in 5 to 10 minutes and shows every step.
 
 > **Big files fit.** Many PCs now hold huge files: videos, game files, virtual machines and AI models that are often 10 GB to 100 GB each. Most rescue sticks are FAT32, which can't hold any file over 4 GB. WinMend splits the stick in two:
