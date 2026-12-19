@@ -212,3 +212,12 @@ When option 7 hit the findstr error, the whole menu ended and left a bare `X:\Wi
 
 ### Rescue USB with NTFS for big files
 PC startup firmware (UEFI) only reads FAT32, and FAT32 can't hold a file over 4 GB. So the stick is split: a 2 GB FAT32 part that starts the PC, and the rest as NTFS for saved files. A marker file `WinMendFiles.txt` tells rescue.cmd which drive is the files part, since letters change in Recovery. Sticks under 6 GB keep one FAT32 part.
+
+### Rescue menu hardening (line-by-line review)
+- Exit codes: DISM and manage-bde return negative numbers on failure, so `if errorlevel 1` misses them. Every result is now saved with `set E=!errorlevel!` and compared to 0.
+- chkdsk exit 2 means "cleaned up", not failure.
+- After unlocking BitLocker, the menu used to clear the screen at once, hiding whether the key worked. Now it pauses with a plain result.
+- robocopy follows old "My Music"-style shortcut folders (junctions) inside Documents; `/XJ` skips them.
+- OneDrive often holds the real Desktop and Documents; OneDrive* folders are now saved too.
+- `dir` text is English-only ("File(s)", "Dir(s)"). If it can't be read, the free space shows as unknown and the copy isn't blocked.
+- Menu input is trimmed to one character, with quotes and spaces removed, so stray input can't break the `if` lines.

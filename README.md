@@ -61,7 +61,7 @@ On a working PC: plug in a USB stick (8 GB or bigger) or a USB SSD, and click **
 
 On the broken PC: start from the USB (tap the boot menu key, often F12, F11, Esc or F9, and pick the USB). After about a minute, the WinMend Rescue menu opens by itself. It finds Windows by itself and can:
 
-auto-repair startup · undo stuck updates · repair system files · check the disk · rebuild boot files · show why it failed · unlock BitLocker · copy your files to the USB · open Windows' own Recovery menu (W)
+auto-repair startup · undo stuck updates · repair system files · check the disk · rebuild boot files · show why it failed · unlock BitLocker · copy your files to the USB (Desktop, Documents, Downloads, Pictures, Videos, Music, OneDrive) · open Windows' own Recovery menu (W)
 
 If the menu doesn't open by itself (a USB made with an older WinMend): Troubleshoot › Command Prompt, then type `D:\rescue` (or `E:\rescue`).
 

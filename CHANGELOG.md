@@ -8,6 +8,14 @@
 - While option 8 copies, the screen says how to stop it (Ctrl+C, then Y) and that what is already copied stays saved.
 - "Copy my files to this USB" (8) is quiet now: one line per folder ("Saving sky\Documents ...") and one Done line, instead of pages of copy-tool reports. It also skips Windows' empty system folders (Public, Default).
 - Fixed: the dark background only reached one of the two background files (Windows protects winre.jpg inside the image). WinMend now takes ownership of it first, the same way you would by hand.
+- Rescue menu checked line by line and made sturdier:
+  - Auto-repair (1) ends with a short result list: what worked and what didn't, and what to try next.
+  - Every repair (2, 3, 4, 5) now says in plain words whether it worked.
+  - "Copy my files" (8) also saves Downloads, Videos, Music and OneDrive, skips Windows' own system folders and shortcut loops, copies faster (8 files at a time), and won't save onto the PC's own Windows drive.
+  - "Unlock BitLocker" (7) shows whether the key worked instead of jumping back to the menu, and accepts "C:" or "c" as the letter.
+  - "Show why it failed" (6) explains when there is no log yet.
+  - Typing extra spaces or a wrong key in the menu no longer breaks it.
+  - Works on recovery systems in other languages: if the free space can't be read, copying still goes ahead.
 - Rescue USB holds big files: the stick now has a 2 GB FAT32 start part (WINMEND) and the rest as NTFS (WINMEND-FILES), so "Copy my files" saves files of any size (videos, game files, AI models). A USB SSD works too.
 - The Rescue menu can't vanish anymore: if anything in it stops, it opens again by itself. Only 0 (Exit to Command Prompt) leaves the menu, and then it says how to get back (type rescue).
 - Fixed: "Unlock a BitLocker drive" (7) and "Show why it failed" (6) in the Rescue menu used findstr, which Windows Recovery doesn't have. They now filter the text themselves. "Copy my files" uses xcopy if robocopy is missing.

@@ -8,6 +8,8 @@ rem This menu can run from the USB stick or from inside the stick's startup imag
 rem It never needs to know the stick's drive letter to start; it looks for the stick and for Windows each time the menu shows.
 set "USB="
 set "WIN="
+set "FILES="
+set "LOGF=X:\WinMend_rescue_log.txt"
 
 :menu
 call :findusb
@@ -20,8 +22,8 @@ if defined WIN (
   echo   Windows found on drive %WIN%:
   echo   In Recovery, drive letters change, so %WIN%: may be your usual C: drive.
 ) else (
-  echo   Windows NOT found. The drive may be locked by BitLocker.
-  echo   Pick 7 to unlock it.
+  echo   Windows NOT found. The drive may be locked by BitLocker: pick 7 to unlock it.
+  echo   If 7 shows no drives, this stick may lack this PC's disk driver. Make the stick on this PC if you can.
 )
 echo.
 echo   [1] Auto-repair startup  (recommended: runs 2, 5 and 3)
@@ -40,19 +42,23 @@ echo   Support WinMend:  buymeacoffee.com/skydev1975n
 echo.
 set "c="
 set /p "c=  Type a number and press Enter (Enter alone = 1): "
-if "%c%"=="" set "c=1"
-if "%c%"=="0" (echo.>X:\WinMend.exit 2>nul & exit /b)
-if "%c%"=="9" wpeutil reboot & exit /b
-if /i "%c%"=="W" goto winre
-if "%c%"=="7" goto unlock
-if not defined WIN (echo. & echo   Windows not found. Unlock the drive first [7]. & pause & goto menu)
-if "%c%"=="1" goto auto
-if "%c%"=="2" goto revert
-if "%c%"=="3" goto sfc
-if "%c%"=="4" goto disk
-if "%c%"=="5" goto boot
-if "%c%"=="6" goto why
-if "%c%"=="8" goto copy
+if not defined c set "c=1"
+set "c=!c:"=!"
+set "c=!c: =!"
+if not defined c set "c=1"
+set "c=!c:~0,1!"
+if "!c!"=="0" (echo.>X:\WinMend.exit 2>nul & exit /b)
+if "!c!"=="9" (echo. & echo   Restarting the PC... & wpeutil reboot & exit /b)
+if /i "!c!"=="W" goto winre
+if "!c!"=="7" goto unlock
+for %%n in (1 2 3 4 5 6 8) do if "!c!"=="%%n" if not defined WIN (echo. & echo   Windows not found. Unlock the drive first [7]. & pause & goto menu)
+if "!c!"=="1" goto auto
+if "!c!"=="2" goto revert
+if "!c!"=="3" goto sfc
+if "!c!"=="4" goto disk
+if "!c!"=="5" goto boot
+if "!c!"=="6" goto why
+if "!c!"=="8" goto copy
 goto menu
 
 :auto
@@ -63,30 +69,46 @@ call :do_revert
 call :do_boot
 call :do_sfc
 echo.
-echo   Done. Pick 9 to restart and see if Windows starts.
+echo   ----------------  Auto-repair results  ----------------
+echo     Undo stuck updates:   !R_REVERT!
+echo     Rebuild boot files:   !R_BOOT!
+echo     Repair system files:  !R_SFC!
+echo.
+echo   Pick 9 to restart and see if Windows starts.
+echo   Still not starting? Pick 6 to see why, or W for System Restore.
 pause
 goto menu
 
 :revert
 call :do_revert
+echo.
+echo   Result: !R_REVERT!
 pause
 goto menu
 
 :sfc
 call :do_sfc
+echo.
+echo   Result: !R_SFC!
 pause
 goto menu
 
 :boot
 call :do_boot
+echo.
+echo   Result: !R_BOOT!
 pause
 goto menu
 
 :disk
 echo.
 echo   Checking and fixing drive %WIN%: ...
-echo [%date% %time%] chkdsk %WIN%: /f >> "%LOGF%"
+echo [%date% %time%] chkdsk %WIN%: /f >> "%LOGF%" 2>nul
 chkdsk %WIN%: /f
+set "E=!errorlevel!"
+echo.
+if "!E!"=="0" (echo   Result: no problems found.) else if "!E!"=="1" (echo   Result: problems were found and fixed.) else if "!E!"=="2" (echo   Result: the disk was checked and tidied up.) else (echo   Result: chkdsk could not finish [code !E!]. The drive may be failing: copy your files first [8].)
+echo [%date% %time%]    chkdsk exit !E! >> "%LOGF%" 2>nul
 pause
 goto menu
 
@@ -96,31 +118,36 @@ set "SRT=%WIN%:\Windows\System32\LogFiles\Srt\SrtTrail.txt"
 if exist "%SRT%" (
   echo   From Windows' Automatic Repair log. Look for "Root cause found":
   echo.
+  set "HIT=0"
   for /f "delims=" %%l in ('type "%SRT%"') do (
     set "ln=%%l"
-    if not "!ln:Root cause=!"=="!ln!" echo   !ln!
-    if not "!ln:Repair action=!"=="!ln!" echo   !ln!
-    if not "!ln:Result=!"=="!ln!" echo   !ln!
-    if not "!ln:Error code=!"=="!ln!" echo   !ln!
+    set "show="
+    if not "!ln:Root cause=!"=="!ln!" set "show=1"
+    if not "!ln:Repair action=!"=="!ln!" set "show=1"
+    if not "!ln:Result=!"=="!ln!" set "show=1"
+    if not "!ln:Error code=!"=="!ln!" set "show=1"
+    if defined show (echo   !ln!& set "HIT=1")
   )
+  if "!HIT!"=="0" echo   The log has no repair results in it.
   echo.
   echo   Tip: "Boot critical file ... is corrupt"  = pick 3 or 5
   echo        "A recently serviced boot binary"    = pick 2
   echo        "Boot configuration is corrupt"       = pick 5
 ) else (
   echo   No Automatic Repair log was found.
+  echo   That's normal if Windows hasn't tried to repair itself yet. Try 1 first.
 )
 pause
 goto menu
 
 :unlock
 echo.
-echo   Drives and their state:
 if not exist "%WINDIR%\System32\manage-bde.exe" (
   echo   This recovery system has no BitLocker tool. Pick W, then Troubleshoot: Windows asks for the key there.
   pause
   goto menu
 )
+echo   Drives and their state:
 for /f "delims=" %%l in ('manage-bde -status 2^>nul') do (
   set "ln=%%l"
   if not "!ln:Volume =!"=="!ln!" echo   !ln!
@@ -128,8 +155,14 @@ for /f "delims=" %%l in ('manage-bde -status 2^>nul') do (
 )
 echo.
 set "L="
-set /p "L=  Type the letter of the locked drive (for example C): "
-if "%L%"=="" goto menu
+set /p "L=  Type the letter of the locked drive (for example C), or Enter alone to go back: "
+if not defined L goto menu
+set "L=!L:"=!"
+set "L=!L: =!"
+if not defined L goto menu
+set "L=!L:~0,1!"
+echo.
+echo   The key ID for drive !L!: is:
 for /f "delims=" %%l in ('manage-bde -protectors -get %L%: -Type RecoveryPassword 2^>nul') do (
   set "ln=%%l"
   if not "!ln:ID:=!"=="!ln!" echo   !ln!
@@ -137,11 +170,24 @@ for /f "delims=" %%l in ('manage-bde -protectors -get %L%: -Type RecoveryPasswor
 echo.
 echo   On your phone, go to aka.ms/myrecoverykey and find the key with this ID.
 set "K="
-set /p "K=  Type the 48-digit recovery key (with dashes): "
-if "%K%"=="" goto menu
+set /p "K=  Type the 48-digit recovery key (with dashes), or Enter alone to go back: "
+if not defined K goto menu
+set "K=!K:"=!"
+set "K=!K: =!"
+if not defined K goto menu
 manage-bde -unlock %L%: -RecoveryPassword %K%
-echo [%date% %time%] unlock %L%: >> "%LOGF%"
-set "WIN="
+set "E=!errorlevel!"
+if not "!E!"=="0" (
+  echo.
+  echo   That didn't unlock it. Check the key: 8 groups of 6 digits with dashes. Then pick 7 again.
+  echo [%date% %time%] unlock !L!: failed >> "%LOGF%" 2>nul
+) else (
+  echo.
+  echo   Drive !L!: is unlocked. The menu will look for Windows again.
+  echo [%date% %time%] unlock !L!: ok >> "%LOGF%" 2>nul
+  set "WIN="
+)
+pause
 goto menu
 
 :copy
@@ -153,44 +199,94 @@ if not defined USB if not defined FILES (
 )
 set "TO=%USB%"
 if defined FILES set "TO=%FILES%"
-echo   Checking how much space your files need. Please wait...
+echo   Checking how much space your files need. This can take a minute...
 set /a NEED=0
 for /d %%u in ("%WIN%:\Users\*") do (
-  if /i not "%%~nxu"=="Public" if /i not "%%~nxu"=="Default" if /i not "%%~nxu"=="Default User" if /i not "%%~nxu"=="All Users" (
-    for %%f in (Desktop Documents Pictures) do if exist "%%u\%%f" (
+  call :isuser "%%~nxu"
+  if defined OKU (
+    for %%f in (Desktop Documents Downloads Pictures Videos Music) do if exist "%%u\%%f" (
       call :sizemb "%%u\%%f"
+      set /a NEED+=SZ
+    )
+    for /d %%o in ("%%u\OneDrive*") do (
+      call :sizemb "%%o"
       set /a NEED+=SZ
     )
   )
 )
 :pickdest
+if /i "%TO%"=="%WIN%:" (
+  echo.
+  echo   Drive %TO% is the PC's own Windows drive. Pick a USB drive or an external disk.
+  goto nospace_list
+)
 call :freemb %TO%
-if %NEED% GEQ %FREE% goto nospace
+if !NEED! GEQ !FREE! goto nospace
 set "DEST=%TO%\Saved files"
 set "BAD=0"
 echo.
-echo   Your files need about %NEED% MB. Drive %TO% has %FREE% MB free.
-echo   Saving Desktop, Documents and Pictures to drive %TO%
+echo   Your files need about !NEED! MB. Drive %TO% has !FREE! MB free.
+echo   Saving Desktop, Documents, Downloads, Pictures, Videos, Music and OneDrive to drive %TO%
 echo   This can take a while if there are many files. Please wait...
-echo   To stop the copy: press Ctrl+C, then Y. What is already copied stays on drive %TO%
+echo   To stop: press Ctrl+C and answer Y. If it asks a second time, answer N to get back to the menu.
 echo.
 for /d %%u in ("%WIN%:\Users\*") do (
-  if /i not "%%~nxu"=="Public" if /i not "%%~nxu"=="Default" if /i not "%%~nxu"=="Default User" if /i not "%%~nxu"=="All Users" (
-    call :save "%%u" "%%~nxu" Desktop
-    call :save "%%u" "%%~nxu" Documents
-    call :save "%%u" "%%~nxu" Pictures
+  call :isuser "%%~nxu"
+  if defined OKU (
+    for %%f in (Desktop Documents Downloads Pictures Videos Music) do call :save "%%u" "%%~nxu" "%%f"
+    for /d %%o in ("%%u\OneDrive*") do call :save "%%u" "%%~nxu" "%%~nxo"
   )
 )
 echo.
-if "%BAD%"=="0" (echo   Done. Your files are on drive %TO%, in the folder "Saved files".) else (echo   Done, but some files could not be copied. The rest are on drive %TO%, in "Saved files".)
+echo [%date% %time%] copy files to %TO% bad=!BAD! >> "%LOGF%" 2>nul
+if "!BAD!"=="0" (
+  echo   Done. Your files are on drive %TO%, in the folder "Saved files".
+) else (
+  echo   Done, but some files could not be copied. The rest are on drive %TO%, in "Saved files".
+  echo   Files that live only in OneDrive's cloud can't be copied here; they are safe online.
+)
 pause
 goto menu
+
+:nospace
+echo.
+echo   Your files need about !NEED! MB.
+echo   Drive %TO% has only !FREE! MB free, so they won't fit.
+:nospace_list
+echo.
+echo   Plug in a bigger USB drive or an external disk and wait 10 seconds.
+echo   Drives you can save to:
+for %%d in (C D E F G H I J K L M N O P Q R S T U V W Y Z) do (
+  if /i not "%%d:"=="%WIN%:" if exist "%%d:\" (
+    call :freemb %%d:
+    echo     %%d:   !FREETXT! free
+  )
+)
+echo.
+set "L="
+set /p "L=  Type a drive letter and press Enter, or Enter alone to go back: "
+if not defined L goto menu
+set "L=!L:"=!"
+set "L=!L: =!"
+if not defined L goto menu
+set "TO=!L:~0,1!:"
+if not exist "!TO!\" (
+  echo   Drive !TO! was not found.
+  pause
+  goto nospace_list
+)
+goto pickdest
+
+:isuser
+set "OKU=1"
+for %%x in (Public Default "Default User" "All Users" defaultuser0 WDAGUtilityAccount) do if /i "%~1"=="%%~x" set "OKU="
+exit /b
 
 :save
 if not exist "%~1\%~3" exit /b
 echo   Saving %~2\%~3 ...
 if exist "%WINDIR%\System32\robocopy.exe" (
-  robocopy "%~1\%~3" "%DEST%\%~2\%~3" /E /R:1 /W:1 /NFL /NDL /NP /NJH /NJS >nul 2>&1
+  robocopy "%~1\%~3" "%DEST%\%~2\%~3" /E /XJ /MT:8 /R:1 /W:1 /NFL /NDL /NP /NJH /NJS >nul 2>&1
   if errorlevel 8 set "BAD=1"
 ) else (
   xcopy "%~1\%~3" "%DEST%\%~2\%~3\" /E /I /C /H /Y /Q >nul 2>&1
@@ -198,45 +294,21 @@ if exist "%WINDIR%\System32\robocopy.exe" (
 )
 exit /b
 
-:nospace
-echo.
-echo   Your Desktop, Documents and Pictures need about %NEED% MB.
-echo   Drive %TO% has only %FREE% MB free, so they won't fit.
-echo.
-echo   Plug in a bigger USB drive or an external disk and wait 10 seconds.
-echo   Drives you can save to:
-for %%d in (C D E F G H I J K L M N O P Q R S T U V W Y Z) do (
-  if /i not "%%d:"=="%WIN%:" if /i not "%%d"=="X" if exist "%%d:\" (
-    call :freemb %%d:
-    echo     %%d:   !FREE! MB free
-  )
-)
-echo.
-set "L="
-set /p "L=  Type a drive letter and press Enter, or Enter alone to go back: "
-if not defined L goto menu
-set "TO=%L:~0,1%:"
-if not exist "%TO%\" (
-  echo   Drive %TO% was not found.
-  set "TO=%USB%"
-  if defined FILES set "TO=%FILES%"
-  pause
-  goto nospace
-)
-goto pickdest
-
 :sizemb
 set "B="
 for /f "tokens=1-3" %%a in ('dir /s /a /-c "%~1" 2^>nul') do if /i "%%b"=="File(s)" set "B=%%c"
 call :tomb
-set "SZ=%MB%"
+set "SZ=!MB!"
 exit /b
 
 :freemb
 set "B="
 for /f "tokens=1-3" %%a in ('dir /-c %1\ 2^>nul') do if /i "%%b"=="Dir(s)" set "B=%%c"
+rem If the free space can't be read (for example a non-English recovery system), don't block the copy
+if not defined B (set "FREE=999999999" & set "FREETXT=unknown" & exit /b)
 call :tomb
-set "FREE=%MB%"
+set "FREE=!MB!"
+set "FREETXT=!MB! MB"
 exit /b
 
 :tomb
@@ -253,7 +325,7 @@ if defined USB exit /b
 set "S=%~d0"
 if /i not "%S%"=="X:" if exist "%S%\rescue.cmd" set "USB=%S%"
 for %%d in (C D E F G H I J K L M N O P Q R S T U V W Y Z) do if not defined USB if exist "%%d:\WinMend\WinMend.py" set "USB=%%d:"
-if defined USB (set "LOGF=%USB%\WinMend_rescue_log.txt") else (set "LOGF=X:\WinMend_rescue_log.txt")
+if defined USB set "LOGF=%USB%\WinMend_rescue_log.txt"
 exit /b
 
 :findwin
@@ -265,28 +337,42 @@ exit /b
 :do_revert
 echo.
 echo   Undoing stuck updates on %WIN%: ...
-echo [%date% %time%] dism revertpendingactions %WIN%: >> "%LOGF%"
+echo [%date% %time%] dism revertpendingactions %WIN%: >> "%LOGF%" 2>nul
 rem Recovery runs from a small memory drive, so DISM gets working space on the PC's own drive
-if not exist "%WIN%:\Windows\Temp\WinMend" mkdir "%WIN%:\Windows\Temp\WinMend"
+if not exist "%WIN%:\Windows\Temp\WinMend" mkdir "%WIN%:\Windows\Temp\WinMend" 2>nul
 dism /Image:%WIN%:\ /ScratchDir:%WIN%:\Windows\Temp\WinMend /Cleanup-Image /RevertPendingActions
-if exist "%WIN%:\Windows\WinSxS\pending.xml" ren "%WIN%:\Windows\WinSxS\pending.xml" pending.xml.winmend
+set "E=!errorlevel!"
+set "P=0"
+if exist "%WIN%:\Windows\WinSxS\pending.xml" (
+  ren "%WIN%:\Windows\WinSxS\pending.xml" pending.xml.winmend 2>nul
+  set "P=1"
+)
+if "!E!"=="0" (set "R_REVERT=done") else if "!P!"=="1" (set "R_REVERT=stuck update file moved aside") else (set "R_REVERT=no stuck update found")
+echo [%date% %time%]    dism exit !E! pending=!P! >> "%LOGF%" 2>nul
 exit /b
 
 :do_boot
 echo.
-echo   Saving a copy of the boot list to the USB first...
-bcdedit /export "%USB%\WinMend_bcd_backup" >nul 2>&1
+set "BK=X:"
+if defined USB set "BK=%USB%"
+echo   Saving a copy of the boot list first...
+bcdedit /export "%BK%\WinMend_bcd_backup" >nul 2>&1
 echo   Rebuilding boot files for Windows on %WIN%: ...
-echo [%date% %time%] bcdboot %WIN%:\Windows >> "%LOGF%"
+echo [%date% %time%] bcdboot %WIN%:\Windows >> "%LOGF%" 2>nul
 bcdboot %WIN%:\Windows
-if errorlevel 1 (echo   Rebuilding boot files did not work. See WinMend_rescue_log.txt on the USB.) else (echo   Boot files rebuilt.)
+set "E=!errorlevel!"
+if "!E!"=="0" (set "R_BOOT=worked") else (set "R_BOOT=did not work [code !E!]")
+echo [%date% %time%]    bcdboot !R_BOOT! >> "%LOGF%" 2>nul
 exit /b
 
 :do_sfc
 echo.
 echo   Repairing system files on %WIN%: (15-30 minutes) ...
-echo [%date% %time%] sfc offline %WIN%: >> "%LOGF%"
+echo [%date% %time%] sfc offline %WIN%: >> "%LOGF%" 2>nul
 sfc /scannow /offbootdir=%WIN%:\ /offwindir=%WIN%:\Windows
+set "E=!errorlevel!"
+if not "!E!"=="0" (set "R_SFC=finished with problems, see the lines above") else (set "R_SFC=finished")
+echo [%date% %time%]    sfc !R_SFC! >> "%LOGF%" 2>nul
 exit /b
 
 :winre
