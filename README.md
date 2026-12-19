@@ -66,7 +66,7 @@ The WinMend icon by the clock has quick fixes too: right-click it.
 
 ![WinMend Rescue menu after starting from the USB](screenshots/rescue-menu.jpg)
 
-![Copy my files: 29.7 GB saved to the USB, folder by folder](screenshots/rescue-copy-done.jpg)
+![Copy my files: 29.7 GB saved to the USB with a progress bar, 100% done](screenshots/rescue-copy-done.jpg)
 
 On a working PC: plug in a USB stick (8 GB or bigger) or a USB SSD, and click **Rescue USB › Make Rescue USB**. WinMend builds the stick by itself in 5 to 10 minutes and shows every step.
 
