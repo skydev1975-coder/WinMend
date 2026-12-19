@@ -1,29 +1,28 @@
 # WinMend changelog
 
-## 1.1.5 (Dec 18, 2026)
-- **Make Rescue USB** builds the whole stick by itself, with no Windows Recovery Drive tool and no "Back up system files" question. It copies this PC's own small Windows Recovery, adds the WinMend menu to it, erases and prepares the stick (after you confirm which stick), writes the startup files, adds WinMend and checks every file. Every step and every copied file shows in the Activity panel. About 5 to 10 minutes; an 8 GB stick is enough. Windows' own tool is still there as a link.
-- The stick opens WinMend on any PC (tested on a desktop and an MSI laptop): the WinMend menu is stored inside the stick's startup image, so it never has to search for the stick. On an MSI laptop the search failed and Windows' blue keyboard screen took over. Windows Recovery now only opens when you pick W.
-- Fixed: "Rebuild boot files" in the Rescue menu printed bcdboot's help text instead of rebuilding (wrong options). It now runs `bcdboot <Windows>\Windows` and says if it worked.
-- "Copy my files to this USB" (8) checks the space first. If your files don't fit on the stick, it says how much they need, lists the other drives with their free space, and lets you pick a bigger USB drive or an external disk.
-- While option 8 copies, the screen says how to stop it (Ctrl+C, then Y) and that what is already copied stays saved.
-- "Copy my files to this USB" (8) is quiet now: one line per folder ("Saving sky\Documents ...") and one Done line, instead of pages of copy-tool reports. It also skips Windows' empty system folders (Public, Default).
-- Fixed: the dark background only reached one of the two background files (Windows protects winre.jpg inside the image). WinMend now takes ownership of it first, the same way you would by hand.
-- "Copy my files" (8) shows its own copy screen with a live progress bar and spinner ([#########-----] 42%   12450 of 29681 MB), the folder it is saving now, and an OK line for each folder that is done. Press S to stop (Ctrl+C if this recovery system has no choice tool).
-- New on the Rescue USB: type  copyhelp  for a short guide to copying any folder or file yourself with robocopy. It shows your stick's drive letter in ready-to-use examples.
-- Rescue menu checked line by line and made sturdier:
-  - Auto-repair (1) ends with a short result list: what worked and what didn't, and what to try next.
-  - Every repair (2, 3, 4, 5) now says in plain words whether it worked.
-  - "Copy my files" (8) also saves Downloads, Videos, Music and OneDrive, skips Windows' own system folders and shortcut loops, copies faster (8 files at a time), and won't save onto the PC's own Windows drive.
-  - "Unlock BitLocker" (7) says "No drive is locked" when there is nothing to unlock, and "Drive C: is not locked" if you pick an unlocked drive, instead of asking for a key you don't need.
-  - "Unlock BitLocker" (7) shows whether the key worked instead of jumping back to the menu, and accepts "C:" or "c" as the letter.
-  - "Show why it failed" (6) explains when there is no log yet.
-  - Typing extra spaces or a wrong key in the menu no longer breaks it.
-  - Works on recovery systems in other languages: if the free space can't be read, copying still goes ahead.
-- Rescue USB holds big files: the stick now has a 2 GB FAT32 start part (WINMEND) and the rest as NTFS (WINMEND-FILES), so "Copy my files" saves files of any size (videos, game files, AI models). A USB SSD works too.
-- The Rescue menu can't vanish anymore: if anything in it stops, it opens again by itself. Only 0 (Exit to Command Prompt) leaves the menu, and then it says how to get back (type rescue).
-- Fixed: "Unlock a BitLocker drive" (7) and "Show why it failed" (6) in the Rescue menu used findstr, which Windows Recovery doesn't have. They now filter the text themselves. "Copy my files" uses xcopy if robocopy is missing.
-- Rescue menu: "Undo stuck updates" gives DISM working space on the PC's own drive, so it no longer warns that "the scratch directory size might be insufficient".
-- The Rescue USB shows WinMend's dark background behind the menu instead of Windows' plain blue. (The short "Loading files..." screen before it belongs to the PC's startup and can't be recolored.)
+## 1.2.0 (Dec 18, 2026)
+The Rescue USB, rebuilt and tested on real PCs (a Windows 11 desktop and a Windows 10 MSI laptop). Test builds of this version were called 1.1.5; they were never released.
+
+**Make Rescue USB**
+- WinMend builds the whole stick by itself, with no Windows Recovery Drive tool and no "Back up system files" question. It copies this PC's own small Windows Recovery, adds the WinMend menu to it, erases and prepares the stick (after you confirm which stick), writes the startup files, adds WinMend and checks every file. Every step shows in the Activity panel. About 5 to 10 minutes.
+- Big files fit: the stick gets a 2 GB FAT32 start part (WINMEND) and the rest as NTFS (WINMEND-FILES), so saved files can be any size: videos, game files, AI models. A USB SSD works too. Sticks under 6 GB keep one FAT32 part.
+- The stick opens the WinMend menu by itself on any PC. The menu is stored inside the stick's startup image, so it never has to search for the stick.
+- WinMend's dark background instead of Windows' plain blue behind the menu.
+
+**Rescue menu**
+- "Copy my files" (8): checks the space first, then shows its own copy screen with a live progress bar and spinner, the folder it is saving now and an OK line for each folder done. Saves Desktop, Documents, Downloads, Pictures, Videos, Music and OneDrive. Skips Windows' system folders and shortcut loops, copies 8 files at a time, and won't save onto the PC's own Windows drive. If the files don't fit, it lists the other drives so you can pick a bigger one.
+- New: type copyhelp for a short guide to copying any folder or file yourself, with your stick's drive letter already filled in.
+- Auto-repair (1) ends with a short result list: what worked, what didn't, and what to try next. Every repair (2, 3, 4, 5) says in plain words whether it worked.
+- "Unlock BitLocker" (7) shows whether the key worked, says "No drive is locked" when there is nothing to unlock, and accepts "C", "c" or "C:".
+- "Show why it failed" (6) explains when there is no log yet.
+- The menu can't vanish: if anything stops it, it opens again by itself. Only 0 leaves it, and then it says how to get back (type rescue).
+- Stray spaces or wrong keys in the menu no longer break it.
+- Fixed: options 6 and 7 used findstr, which Windows Recovery doesn't have.
+- Fixed: "Rebuild boot files" printed bcdboot's help text instead of rebuilding.
+- Fixed: "Undo stuck updates" warned that DISM's scratch space might be too small.
+- Works on recovery systems in other languages: if the free space can't be read, copying still goes ahead.
+
+**App**
 - The taskbar shows the WinMend shield instead of the Python logo, and the tray icon is sharper.
 
 ## 1.1.4 (Dec 18, 2026)

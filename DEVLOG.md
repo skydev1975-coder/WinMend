@@ -188,7 +188,7 @@ Tested on Linux in a safe demo mode (nothing runs, every screen is checked).
 
 **No more backup question:** Windows' Recovery Drive tool always asks to "Back up system files" (about 30 GB), and has no switch to skip it. That confuses people, since WinMend itself is tiny. So WinMend now builds the stick itself, the same way Windows' own install sticks are built: copy this PC's Windows Recovery image (`winre.wim`), put the WinMend menu inside it, format the stick as FAT32, copy this PC's signed boot files (`bootmgfw.efi` as `EFI\Boot\bootx64.efi`, `boot.sdi`) and write a boot list (`BCD`) that starts the image from memory. Only USB disks are listed, never the Windows disk, and it asks before erasing.
 
-**Confirmed on real PCs:** the stick built by 1.1.5 opened the WinMend Rescue menu by itself on both the desktop and the MSI GF65 laptop, with no blue screens and no typing. The system file repair ran from it and finished.
+**Confirmed on real PCs:** the stick built by 1.2.0 (tested as 1.1.5) opened the WinMend Rescue menu by itself on both the desktop and the MSI GF65 laptop, with no blue screens and no typing. The system file repair ran from it and finished.
 
 The same test found one more bug: option 7 (Unlock a BitLocker drive) stopped with "'findstr' is not recognized". Windows Recovery is a smaller Windows without findstr. Options 6 and 7 now pick out the lines they need with cmd itself, and option 8 falls back to xcopy if robocopy is missing.
 
@@ -197,6 +197,9 @@ Auto-repair on the MSI (which runs Windows 10, build 19045): "Rebuild boot files
 When option 7 hit the findstr error, the whole menu ended and left a bare `X:\Windows\System32>` prompt. A normal user would be lost there. Fix: the menu now runs in its own process, and the start file reopens it whenever it stops. Only option 0 leaves it on purpose.
 
 ---
+
+## 1.2.0: the Rescue USB that really works
+Tested as 1.1.5 through many builds on a Windows 11 desktop and a Windows 10 MSI laptop, then released as 1.2.0. The notes below cover what went wrong on the way.
 
 ## What the test PC taught us
 
