@@ -262,20 +262,18 @@ echo   Saving Desktop, Documents, Downloads, Pictures, Videos, Music and OneDriv
 echo   This can take a while if there are many files. Please wait...
 if defined CANSTOP (echo   To stop: press S. What is already copied stays on drive %TO%) else (echo   To stop: press Ctrl+C and answer Y. If it asks again, answer N to get back to the menu.)
 echo.
-del /q X:\wm_done.txt X:\wm_bad.txt X:\wm_now.txt X:\wm_stop.txt 2>nul
-rem The copy runs in the background; this screen measures what has arrived on the stick and draws the bar.
+del /q X:\wm_done.txt X:\wm_bad.txt X:\wm_now.txt X:\wm_stop.txt X:\wm_list.txt 2>nul
+rem The copy runs in the background; this screen measures what has arrived on the stick and redraws every 2 seconds.
 start "" /b cmd /c call "%~f0" bgcopy %WIN% "%DEST%"
-set "CR="
-for /f %%a in ('copy /Z "%~f0" nul') do set "CR=%%a"
 set "SPIN=|/-\"
 set "LAST="
+set "FIN="
 set /a T=0
 :progress
 set "NOW="
 if exist X:\wm_now.txt set /p NOW=<X:\wm_now.txt
 if defined NOW if not "!NOW!"=="!LAST!" (
-  <nul set /p "=                                                                      !CR!"
-  echo   Saving !NOW! ...
+  if defined LAST >>X:\wm_list.txt echo     OK   !LAST!
   set "LAST=!NOW!"
 )
 if exist X:\wm_done.txt goto copydone
@@ -293,7 +291,10 @@ set "BAR="
 for /l %%i in (1,1,30) do if %%i LEQ !FILL! (set "BAR=!BAR!#") else (set "BAR=!BAR!-")
 set /a S=T%%4
 for %%s in (!S!) do set "SP=!SPIN:~%%s,1!"
-<nul set /p "=  !SP! [!BAR!] !P!%%  !SZ! of !NEED! MB      !CR!"
+call :copyscreen
+echo   !SP! [!BAR!] !P!%%   !SZ! of !NEED! MB
+echo.
+if defined NOW echo   Now saving: !NOW!
 set /a T+=1
 if defined CANSTOP (
   choice /c SX /t 2 /d X /n >nul
@@ -303,10 +304,21 @@ if defined CANSTOP (
 )
 goto progress
 
+:copyscreen
+cls
+echo.
+echo   ==================  Copy my files  ==================
+echo.
+echo   Saving your files to drive %TO%, about !NEED! MB in all.
+if not defined FIN if defined CANSTOP (echo   To stop: press S. What is already copied stays on drive %TO%) else (echo   To stop: press Ctrl+C and answer Y. If it asks again, answer N.)
+echo.
+if exist X:\wm_list.txt type X:\wm_list.txt
+echo.
+exit /b
+
 :copystop
 echo X>X:\wm_stop.txt
-taskkill /im robocopy.exe /f >nul 2>&1
-<nul set /p "=                                                                      !CR!"
+echo.
 echo   Stopping the copy...
 for /l %%i in (1,1,15) do if not exist X:\wm_done.txt (taskkill /im robocopy.exe /f >nul 2>&1 & ping -n 2 127.0.0.1 >nul 2>&1)
 del /q X:\wm_stop.txt 2>nul
@@ -317,9 +329,12 @@ pause
 goto menu
 
 :copydone
-<nul set /p "=  [##############################] 100%%                               !CR!"
-echo.
+set "FIN=1"
+if defined LAST >>X:\wm_list.txt echo     OK   !LAST!
 if exist X:\wm_bad.txt set "BAD=1"
+call :sizemb "%DEST%"
+call :copyscreen
+echo     [##############################] 100%%   !SZ! MB saved
 echo.
 echo [%date% %time%] copy files to %TO% bad=!BAD! >> "%LOGF%" 2>nul
 if "!BAD!"=="0" (
