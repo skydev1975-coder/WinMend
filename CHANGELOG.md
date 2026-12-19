@@ -8,6 +8,7 @@
 - While option 8 copies, the screen says how to stop it (Ctrl+C, then Y) and that what is already copied stays saved.
 - "Copy my files to this USB" (8) is quiet now: one line per folder ("Saving sky\Documents ...") and one Done line, instead of pages of copy-tool reports. It also skips Windows' empty system folders (Public, Default).
 - Fixed: the dark background only reached one of the two background files (Windows protects winre.jpg inside the image). WinMend now takes ownership of it first, the same way you would by hand.
+- New on the Rescue USB: type  copyhelp  for a short guide to copying any folder or file yourself with robocopy. It shows your stick's drive letter in ready-to-use examples.
 - Rescue menu checked line by line and made sturdier:
   - Auto-repair (1) ends with a short result list: what worked and what didn't, and what to try next.
   - Every repair (2, 3, 4, 5) now says in plain words whether it worked.

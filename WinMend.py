@@ -150,6 +150,7 @@ goto again
 :prompt
 echo.
 echo   Type  rescue  and press Enter to open the WinMend menu again.
+echo   Type  copyhelp  and press Enter to see how to copy files yourself.
 echo   Type  exit  and press Enter to restart the PC.
 """
 USB_BOOT_INI = "[LaunchApps]\r\n%WINDIR%\\System32\\cmd.exe, /k %WINDIR%\\System32\\WinMendBoot.cmd\r\n"
@@ -616,6 +617,9 @@ def copy_winmend_to(root, on_line):
             on_line("Copied " + os.path.join(tgt, n))
     shutil.copy(os.path.join(HERE, "rescue.cmd"), os.path.join(root, "rescue.cmd"))
     on_line("Copied " + os.path.join(root, "rescue.cmd"))
+    if os.path.exists(os.path.join(HERE, "copyhelp.cmd")):
+        shutil.copy(os.path.join(HERE, "copyhelp.cmd"), os.path.join(root, "copyhelp.cmd"))
+        on_line("Copied " + os.path.join(root, "copyhelp.cmd"))
     ok = os.path.exists(os.path.join(root, "rescue.cmd")) and os.path.exists(os.path.join(tgt, "WinMend.py"))
     on_line(f"{root}rescue.cmd and {root}WinMend\\ are on the stick" if ok else f"The files did not appear on {root}")
     return ok, ("Added to " + root) if ok else "Copy failed"
@@ -699,6 +703,9 @@ def add_winmend_to_wim(wim, on_line):
             fh.write(USB_BOOT_CMD)
         # The menu itself goes inside the startup image too, so it never has to search for the stick
         shutil.copy(os.path.join(HERE, "rescue.cmd"), os.path.join(s32, "rescue.cmd"))
+        # "copyhelp": a short guide to copying files by hand with robocopy
+        if os.path.exists(os.path.join(HERE, "copyhelp.cmd")):
+            shutil.copy(os.path.join(HERE, "copyhelp.cmd"), os.path.join(s32, "copyhelp.cmd"))
         # WinMend-dark background instead of Windows' blue behind the menu
         make_rescue_wallpaper(s32, on_line)
         with open(ini, "w", encoding="ascii", newline="") as fh:

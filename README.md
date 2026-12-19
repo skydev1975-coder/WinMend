@@ -63,6 +63,8 @@ On the broken PC: start from the USB (tap the boot menu key, often F12, F11, Esc
 
 auto-repair startup · undo stuck updates · repair system files · check the disk · rebuild boot files · show why it failed · unlock BitLocker · copy your files to the USB (Desktop, Documents, Downloads, Pictures, Videos, Music, OneDrive) · open Windows' own Recovery menu (W)
 
+Want to copy a folder that option 8 doesn't cover? Pick 0, then type `copyhelp`. It shows a short guide with ready-to-use robocopy examples for your stick.
+
 If the menu doesn't open by itself (a USB made with an older WinMend): Troubleshoot › Command Prompt, then type `D:\rescue` (or `E:\rescue`).
 
 ## Is it safe?

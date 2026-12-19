@@ -241,6 +241,7 @@ echo.
 echo [%date% %time%] copy files to %TO% bad=!BAD! >> "%LOGF%" 2>nul
 if "!BAD!"=="0" (
   echo   Done. Your files are on drive %TO%, in the folder "Saved files".
+  echo   To copy other folders yourself: pick 0, then type  copyhelp
 ) else (
   echo   Done, but some files could not be copied. The rest are on drive %TO%, in "Saved files".
   echo   Files that live only in OneDrive's cloud can't be copied here; they are safe online.
