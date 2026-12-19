@@ -209,3 +209,6 @@ When option 7 hit the findstr error, the whole menu ended and left a bare `X:\Wi
 7. **One button should mean one clear thing.** The button must say what it will do, and do only what the user needs. After a fix, show the result.
 8. **Ship what the app links to.** A link in the app is part of the app. Check it works before release.
 9. **Don't make the user remember step two.** If a job needs two steps, the button does both and checks the result.
+
+### Rescue USB with NTFS for big files
+PC startup firmware (UEFI) only reads FAT32, and FAT32 can't hold a file over 4 GB. So the stick is split: a 2 GB FAT32 part that starts the PC, and the rest as NTFS for saved files. A marker file `WinMendFiles.txt` tells rescue.cmd which drive is the files part, since letters change in Recovery. Sticks under 6 GB keep one FAT32 part.

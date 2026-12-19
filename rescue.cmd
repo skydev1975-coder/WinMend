@@ -146,12 +146,13 @@ goto menu
 
 :copy
 echo.
-if not defined USB (
+if not defined USB if not defined FILES (
   echo   The WinMend USB stick was not found. Unplug it, plug it in again, wait 10 seconds, then pick 8 again.
   pause
   goto menu
 )
 set "TO=%USB%"
+if defined FILES set "TO=%FILES%"
 echo   Checking how much space your files need. Please wait...
 set /a NEED=0
 for /d %%u in ("%WIN%:\Users\*") do (
@@ -218,6 +219,7 @@ set "TO=%L:~0,1%:"
 if not exist "%TO%\" (
   echo   Drive %TO% was not found.
   set "TO=%USB%"
+  if defined FILES set "TO=%FILES%"
   pause
   goto nospace
 )
@@ -246,6 +248,7 @@ exit /b
 
 rem ----- helpers -----
 :findusb
+if not defined FILES for %%d in (C D E F G H I J K L M N O P Q R S T U V W Y Z) do if not defined FILES if exist "%%d:\WinMendFiles.txt" set "FILES=%%d:"
 if defined USB exit /b
 set "S=%~d0"
 if /i not "%S%"=="X:" if exist "%S%\rescue.cmd" set "USB=%S%"

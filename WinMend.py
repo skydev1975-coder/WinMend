@@ -761,22 +761,41 @@ def get_winre(on_line):
     return mb > 100, f"Got Windows Recovery ({mb} MB)" if mb > 100 else "The copied file looks wrong"
 
 
+FILES_MARK = "WinMendFiles.txt"
+
+
 def format_usb(disk, on_line):
-    """Erase the USB disk and make one FAT32 partition named WINMEND (UEFI PCs start from FAT32). Returns the drive root."""
+    """Erase the USB disk and make two parts on it:
+    WINMEND (2 GB, FAT32): every PC can start from FAT32, whatever the brand.
+    WINMEND-FILES (the rest, NTFS): saved files of any size, no 4 GB limit. A USB SSD works too.
+    Returns (ok, start drive root, files drive root or None)."""
     if DEMO:
-        on_line(f"[demo] Clear-Disk {disk} · New-Partition · Format-Volume FAT32 WINMEND")
-        return True, "E:\\"
+        on_line(f"[demo] Clear-Disk {disk} · FAT32 WINMEND 2 GB · NTFS WINMEND-FILES rest")
+        return True, "E:\\", "F:\\"
     script = (f"$n={int(disk)}; Clear-Disk -Number $n -RemoveData -RemoveOEM -Confirm:$false -EA SilentlyContinue; "
               "Initialize-Disk -Number $n -PartitionStyle MBR -EA SilentlyContinue; $d=Get-Disk -Number $n; "
               "if($d.PartitionStyle -ne 'MBR'){Set-Disk -Number $n -PartitionStyle MBR}; "
-              "$s=[math]::Min($d.Size - 4MB, 31GB); $p=New-Partition -DiskNumber $n -Size $s -IsActive -AssignDriveLetter -EA Stop; "
+              "$big=($d.Size -ge 6GB); $s= if($big){2GB}else{[math]::Min($d.Size - 4MB, 31GB)}; "
+              "$p=New-Partition -DiskNumber $n -Size $s -IsActive -AssignDriveLetter -EA Stop; "
               "Format-Volume -Partition $p -FileSystem FAT32 -NewFileSystemLabel WINMEND -Confirm:$false -EA Stop | Out-Null; "
-              "'LETTER=' + (Get-Partition -DiskNumber $n -PartitionNumber $p.PartitionNumber).DriveLetter")
+              "'LETTER=' + (Get-Partition -DiskNumber $n -PartitionNumber $p.PartitionNumber).DriveLetter; "
+              "if($big){ $q=New-Partition -DiskNumber $n -UseMaximumSize -AssignDriveLetter -EA Stop; "
+              "Format-Volume -Partition $q -FileSystem NTFS -NewFileSystemLabel WINMEND-FILES -Confirm:$false -EA Stop | Out-Null; "
+              "'FILES=' + (Get-Partition -DiskNumber $n -PartitionNumber $q.PartitionNumber).DriveLetter }")
     code, out = run(script, ps=True, on_line=on_line)
     m = re.search(r"LETTER=([A-Z])", out or "")
     if code or not m:
-        return False, "Couldn't prepare the stick. Unplug it, plug it in again and retry."
-    return True, m.group(1) + ":\\"
+        return False, "Couldn't prepare the stick. Unplug it, plug it in again and retry.", None
+    f = re.search(r"FILES=([A-Z])", out or "")
+    files = f.group(1) + ":\\" if f else None
+    if files:
+        try:
+            with open(os.path.join(files, FILES_MARK), "w") as fh:
+                fh.write("WinMend Rescue saves your files here (option 8 in the Rescue menu).\r\n"
+                         "This part of the USB is NTFS, so files of any size fit.\r\n")
+        except Exception as e:
+            on_line(f"Couldn't write {FILES_MARK} ({e}). Saving files still works on the start part.")
+    return True, m.group(1) + ":\\", files
 
 
 def write_boot_files(root, on_line):
@@ -2543,7 +2562,7 @@ $o"""
         self.header(p, "PC won't start? Make a Rescue USB", "Do this on any working Windows PC. Then start the broken PC from the USB.")
         o, c = card(p)
         o.pack(fill="x")
-        for n, t, l in [("1", "Plug in a USB stick", "8 GB or bigger. Everything on it will be erased."),
+        for n, t, l in [("1", "Plug in a USB stick", "8 GB or bigger, or a USB SSD for big files. Everything on it will be erased."),
                         ("2", "Click Make Rescue USB", "WinMend builds it by itself in 5 to 10 minutes. Watch each step in the Activity panel."),
                         ("3", "Start the broken PC from the USB", "Turn it on and tap the boot menu key (often F12, F11, Esc or F9). Pick the USB. "
                               "After about a minute, the WinMend Rescue menu opens by itself.")]:
@@ -2601,11 +2620,14 @@ $o"""
         found = {}
 
         def prep(on_line):
-            ok, msg = format_usb(disk["n"], on_line)
-            if ok:
-                found["root"] = msg
-                return True, "Ready: " + msg
-            return False, msg
+            ok, msg, files = format_usb(disk["n"], on_line)
+            if not ok:
+                return False, msg
+            found["root"] = msg
+            if files:
+                on_line(f"Start part: {msg} (WINMEND, FAT32, 2 GB). Your files part: {files} (WINMEND-FILES, NTFS, any file size).")
+                return True, f"Ready: {msg} and {files}"
+            return True, "Ready: " + msg
 
         def need_root(fn):
             def step(on_line):
@@ -2618,7 +2640,7 @@ $o"""
             ("Copy Windows Recovery from this PC", "The small repair system Windows already has. No backup of your files.", get_winre),
             ("Add the WinMend menu to it", "So the stick opens WinMend by itself on any PC.",
              lambda on_line: add_winmend_to_wim(os.path.join(build_dir(), "boot.wim"), on_line) if not DEMO else (True, "Added")),
-            ("Erase and prepare the stick", f"{disk['name']} becomes one drive named WINMEND.", prep),
+            ("Erase and prepare the stick", "A small start part (WINMEND) and the rest for your files, any size (WINMEND-FILES).", prep),
             ("Make the stick able to start a PC", "Copies the startup files and writes the boot list.", need_root(write_boot_files)),
             ("Add WinMend to the stick", "rescue.cmd and the WinMend folder go to the top of the stick.", need_root(copy_winmend_to)),
             ("Check the stick", "Makes sure every file is really there.", need_root(check_stick))],
