@@ -221,3 +221,6 @@ PC startup firmware (UEFI) only reads FAT32, and FAT32 can't hold a file over 4 
 - OneDrive often holds the real Desktop and Documents; OneDrive* folders are now saved too.
 - `dir` text is English-only ("File(s)", "Dir(s)"). If it can't be read, the free space shows as unknown and the copy isn't blocked.
 - Menu input is trimmed to one character, with quotes and spaces removed, so stray input can't break the `if` lines.
+
+### Progress bar in the Rescue copy
+robocopy can't report progress to a batch script while it runs. So option 8 starts the copy in the background (`start /b cmd /c call rescue.cmd bgcopy ...`), and the menu measures the saved size on the stick every ~2 seconds with `dir /s`, against the total from the space check. The bar redraws on one line using a carriage return (`copy /Z` trick + `set /p`). The background job reports the current folder, errors and "done" through small files on X:. Stop = S key (`choice` with a 2 s timeout), then `taskkill robocopy`. If choice or taskkill is missing, it falls back to Ctrl+C. Redirects are written as `>file echo text` so folder names ending in a digit can't be read as a handle number.

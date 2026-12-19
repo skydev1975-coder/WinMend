@@ -2,6 +2,8 @@
 rem WinMend Rescue - fixes a PC that won't start. Runs from the Windows Recovery Command Prompt.
 rem Free and open source. Made by skyDev - https://antiripple.github.io
 setlocal enabledelayedexpansion
+rem Background copy job started by option 8 (runs quietly while the menu shows the progress bar)
+if /i "%~1"=="bgcopy" goto bgcopy
 title WinMend Rescue
 color 0A
 rem This menu can run from the USB stick or from inside the stick's startup image (X:).
@@ -251,19 +253,73 @@ call :freemb %TO%
 if !NEED! GEQ !FREE! goto nospace
 set "DEST=%TO%\Saved files"
 set "BAD=0"
+if !NEED! LSS 1 set "NEED=1"
+set "CANSTOP="
+if exist "%WINDIR%\System32\choice.exe" if exist "%WINDIR%\System32\taskkill.exe" set "CANSTOP=1"
 echo.
 echo   Your files need about !NEED! MB. Drive %TO% has !FREE! MB free.
 echo   Saving Desktop, Documents, Downloads, Pictures, Videos, Music and OneDrive to drive %TO%
 echo   This can take a while if there are many files. Please wait...
-echo   To stop: press Ctrl+C and answer Y. If it asks a second time, answer N to get back to the menu.
+if defined CANSTOP (echo   To stop: press S. What is already copied stays on drive %TO%) else (echo   To stop: press Ctrl+C and answer Y. If it asks again, answer N to get back to the menu.)
 echo.
-for /d %%u in ("%WIN%:\Users\*") do (
-  call :isuser "%%~nxu"
-  if defined OKU (
-    for %%f in (Desktop Documents Downloads Pictures Videos Music) do call :save "%%u" "%%~nxu" "%%f"
-    for /d %%o in ("%%u\OneDrive*") do call :save "%%u" "%%~nxu" "%%~nxo"
-  )
+del /q X:\wm_done.txt X:\wm_bad.txt X:\wm_now.txt X:\wm_stop.txt 2>nul
+rem The copy runs in the background; this screen measures what has arrived on the stick and draws the bar.
+start "" /b cmd /c call "%~f0" bgcopy %WIN% "%DEST%"
+set "CR="
+for /f %%a in ('copy /Z "%~f0" nul') do set "CR=%%a"
+set "SPIN=|/-\"
+set "LAST="
+set /a T=0
+:progress
+set "NOW="
+if exist X:\wm_now.txt set /p NOW=<X:\wm_now.txt
+if defined NOW if not "!NOW!"=="!LAST!" (
+  <nul set /p "=                                                                      !CR!"
+  echo   Saving !NOW! ...
+  set "LAST=!NOW!"
 )
+if exist X:\wm_done.txt goto copydone
+if !T! GEQ 20 if not defined NOW (
+  echo.
+  echo   The copy didn't start. Try 8 again, or pick 0 and type  copyhelp  to copy by hand.
+  pause
+  goto menu
+)
+call :sizemb "%DEST%"
+set /a P=SZ*100/NEED
+if !P! GTR 99 set "P=99"
+set /a FILL=P*30/100
+set "BAR="
+for /l %%i in (1,1,30) do if %%i LEQ !FILL! (set "BAR=!BAR!#") else (set "BAR=!BAR!-")
+set /a S=T%%4
+for %%s in (!S!) do set "SP=!SPIN:~%%s,1!"
+<nul set /p "=  !SP! [!BAR!] !P!%%  !SZ! of !NEED! MB      !CR!"
+set /a T+=1
+if defined CANSTOP (
+  choice /c SX /t 2 /d X /n >nul
+  if not errorlevel 2 goto copystop
+) else (
+  ping -n 3 127.0.0.1 >nul 2>&1
+)
+goto progress
+
+:copystop
+echo X>X:\wm_stop.txt
+taskkill /im robocopy.exe /f >nul 2>&1
+<nul set /p "=                                                                      !CR!"
+echo   Stopping the copy...
+for /l %%i in (1,1,15) do if not exist X:\wm_done.txt (taskkill /im robocopy.exe /f >nul 2>&1 & ping -n 2 127.0.0.1 >nul 2>&1)
+del /q X:\wm_stop.txt 2>nul
+echo.
+echo   Stopped. What was already copied is on drive %TO%, in "Saved files".
+echo [%date% %time%] copy files to %TO% stopped >> "%LOGF%" 2>nul
+pause
+goto menu
+
+:copydone
+<nul set /p "=  [##############################] 100%%                               !CR!"
+echo.
+if exist X:\wm_bad.txt set "BAD=1"
 echo.
 echo [%date% %time%] copy files to %TO% bad=!BAD! >> "%LOGF%" 2>nul
 if "!BAD!"=="0" (
@@ -275,6 +331,33 @@ if "!BAD!"=="0" (
 )
 pause
 goto menu
+
+:bgcopy
+rem Runs in the background: %2 = Windows drive letter, %3 = where to save. Quiet; reports through files on X:.
+set "WIN=%~2"
+set "DEST=%~3"
+for /d %%u in ("%WIN%:\Users\*") do (
+  call :isuser "%%~nxu"
+  if defined OKU (
+    for %%f in (Desktop Documents Downloads Pictures Videos Music) do call :bsave "%%u" "%%~nxu" "%%f"
+    for /d %%o in ("%%u\OneDrive*") do call :bsave "%%u" "%%~nxu" "%%~nxo"
+  )
+)
+echo done>X:\wm_done.txt
+exit /b
+
+:bsave
+if exist X:\wm_stop.txt exit /b
+if not exist "%~1\%~3" exit /b
+>X:\wm_now.txt echo %~2\%~3
+if exist "%WINDIR%\System32\robocopy.exe" (
+  robocopy "%~1\%~3" "%DEST%\%~2\%~3" /E /XJ /MT:8 /R:1 /W:1 /NFL /NDL /NP /NJH /NJS >nul 2>&1
+  if errorlevel 8 echo X>X:\wm_bad.txt
+) else (
+  xcopy "%~1\%~3" "%DEST%\%~2\%~3\" /E /I /C /H /Y /Q >nul 2>&1
+  if errorlevel 1 echo X>X:\wm_bad.txt
+)
+exit /b
 
 :nospace
 echo.
@@ -310,8 +393,6 @@ set "OKU=1"
 for %%x in (Public Default "Default User" "All Users" defaultuser0 WDAGUtilityAccount) do if /i "%~1"=="%%~x" set "OKU="
 exit /b
 
-:save
-if not exist "%~1\%~3" exit /b
 echo   Saving %~2\%~3 ...
 if exist "%WINDIR%\System32\robocopy.exe" (
   robocopy "%~1\%~3" "%DEST%\%~2\%~3" /E /XJ /MT:8 /R:1 /W:1 /NFL /NDL /NP /NJH /NJS >nul 2>&1
