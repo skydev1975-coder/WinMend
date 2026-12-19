@@ -148,12 +148,24 @@ if not exist "%WINDIR%\System32\manage-bde.exe" (
   goto menu
 )
 echo   Drives and their state:
+set "SAW=" & set "ANYLOCK="
 for /f "delims=" %%l in ('manage-bde -status 2^>nul') do (
   set "ln=%%l"
   if not "!ln:Volume =!"=="!ln!" echo   !ln!
-  if not "!ln:Lock Status=!"=="!ln!" echo   !ln!
+  if not "!ln:Lock Status=!"=="!ln!" (
+    echo   !ln!
+    set "SAW=1"
+    if "!ln:Unlocked=!"=="!ln!" if not "!ln:Locked=!"=="!ln!" set "ANYLOCK=1"
+  )
 )
 echo.
+rem Only when the status could be read (English recovery system) and no drive is locked
+if defined SAW if not defined ANYLOCK (
+  echo   No drive is locked, so there is nothing to unlock.
+  if not defined WIN echo   Windows still wasn't found: this stick may not have this PC's disk driver.
+  pause
+  goto menu
+)
 set "L="
 set /p "L=  Type the letter of the locked drive (for example C), or Enter alone to go back: "
 if not defined L goto menu
@@ -161,6 +173,21 @@ set "L=!L:"=!"
 set "L=!L: =!"
 if not defined L goto menu
 set "L=!L:~0,1!"
+set "ISLOCK="
+set "SAWL="
+for /f "delims=" %%l in ('manage-bde -status %L%: 2^>nul') do (
+  set "ln=%%l"
+  if not "!ln:Lock Status=!"=="!ln!" (
+    set "SAWL=1"
+    if "!ln:Unlocked=!"=="!ln!" if not "!ln:Locked=!"=="!ln!" set "ISLOCK=1"
+  )
+)
+if defined SAWL if not defined ISLOCK (
+  echo.
+  echo   Drive %L%: is not locked. Nothing to do.
+  pause
+  goto menu
+)
 echo.
 echo   The key ID for drive !L!: is:
 for /f "delims=" %%l in ('manage-bde -protectors -get %L%: -Type RecoveryPassword 2^>nul') do (

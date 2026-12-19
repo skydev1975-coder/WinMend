@@ -13,6 +13,7 @@
   - Auto-repair (1) ends with a short result list: what worked and what didn't, and what to try next.
   - Every repair (2, 3, 4, 5) now says in plain words whether it worked.
   - "Copy my files" (8) also saves Downloads, Videos, Music and OneDrive, skips Windows' own system folders and shortcut loops, copies faster (8 files at a time), and won't save onto the PC's own Windows drive.
+  - "Unlock BitLocker" (7) says "No drive is locked" when there is nothing to unlock, and "Drive C: is not locked" if you pick an unlocked drive, instead of asking for a key you don't need.
   - "Unlock BitLocker" (7) shows whether the key worked instead of jumping back to the menu, and accepts "C:" or "c" as the letter.
   - "Show why it failed" (6) explains when there is no log yet.
   - Typing extra spaces or a wrong key in the menu no longer breaks it.
