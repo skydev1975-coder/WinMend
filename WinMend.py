@@ -23,7 +23,7 @@ REPO_URL = "https://github.com/" + GITHUB_REPO
 ISSUES_URL = REPO_URL + "/issues"
 FEED_URL = SITE + "/winmend/feed.xml"       # plain-words list of Windows update bugs (RSS, read by the app)
 BUGS_PAGE = SITE + "/winmend/"                # the same list as a normal web page
-AI_CHAT_URL = "https://claude.ai/new"
+AI_CHAT_URL = "https://duck.ai"
 
 IS_WIN = os.name == "nt"
 DEMO = (not IS_WIN) or ("--demo" in sys.argv)   # demo: shows the app, runs nothing
