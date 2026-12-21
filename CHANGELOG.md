@@ -1,5 +1,9 @@
 # WinMend changelog
 
+## 1.2.1 (Dec 20, 2026)
+- Zero AI and Clean up Windows show clearer labels: "Off" when WinMend's lock is set, "Partly off" when only some of it is, and "Not locked" when it isn't there. Before, a feature you had already turned off in Settings or with another tool showed as "On", because WinMend can only see its own settings. Thanks to NULLKOMMA_0 on Reddit for reporting it.
+- "Copy and open an AI chat" (Crash log) now opens duck.ai: private, and no account needed.
+
 ## 1.2.0 (Dec 18, 2026)
 The Rescue USB, rebuilt and tested on real PCs (a Windows 11 desktop and a Windows 10 MSI laptop). Test builds of this version were called 1.1.5; they were never released.
 

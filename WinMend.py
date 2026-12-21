@@ -10,7 +10,7 @@ import os, sys, json, time, queue, threading, subprocess, ctypes, datetime, re, 
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 APP = "WinMend"
 
 # ---------- Support and links (shown in the app) ----------
@@ -235,6 +235,15 @@ def reg_get(hive, path, name):
             return (v, t)
     except OSError:
         return None
+
+
+def lock_state(regs):
+    """How many of WinMend's own settings for an item are in place.
+    WinMend can only see its own settings: a feature turned off in the Settings app or by another tool can still read "Not locked"."""
+    n = sum(1 for h, k, nm, v in regs if (reg_get(h, k, nm) or (None,))[0] == v)
+    if n == len(regs):
+        return ("● Off", ACC)
+    return ("● Partly off", GOLD) if n else ("● Not locked", SUB)
 
 
 def reg_set(hive, path, name, value, group, kind="dword"):
@@ -2231,10 +2240,11 @@ $o"""
         o, c = card(p)
         o.pack(fill="x")
         for name, desc, regs, extra in ZERO_AI:
-            on = all((reg_get(h, k, n) or (None,))[0] == v for h, k, n, v in regs)
             self.row(c, name, desc, [lambda f, it=(name, desc, regs, extra): btn(f, "Turn off", lambda: self.zero_one(it), "normal", size=9, pady=4)],
                      "; ".join(f"{h}\\{k}\\{n}={v}" for h, k, n, v in regs) + ("  ·  " + extra if extra else ""),
-                     ("● Off" if on else "● On", ACC if on else GOLD))
+                     lock_state(regs))
+        lbl(p, "Off: WinMend's lock is set. Not locked: WinMend's setting isn't there, though the feature may already be off in Settings. "
+               "Turn off adds the lock so big updates are less likely to turn it back on.", 9, SUB, wrap=760).pack(anchor="w", pady=(6, 0))
         r = tk.Frame(p, bg=BG)
         r.pack(fill="x", pady=12)
         if has_undo("zeroai"):
@@ -2499,16 +2509,17 @@ $o"""
         o, c = card(p)
         o.pack(fill="x")
         for name, desc, regs in CLEANUP:
-            done = all((reg_get(h, k, n) or (None,))[0] == v for h, k, n, v in regs)
             self.row(c, name, desc, [lambda f, it=(name, desc, regs): btn(f, "Turn off", lambda: self.cleanup_one(it), "normal", size=9, pady=4)],
                      "; ".join(f"{h}\\{k}\\{n}={v}" for h, k, n, v in regs[:3]) + (" …" if len(regs) > 3 else ""),
-                     ("● Off" if done else "● On", ACC if done else GOLD))
+                     lock_state(regs))
         self.row(c, "Pre-installed junk apps", "Games and trials you never asked for. You pick what goes. Store apps can be put back.",
                  [lambda f: btn(f, "Pick and remove", self.junk_picker, "normal", size=9, pady=4)], "Get-AppxPackage <name> | Remove-AppxPackage")
         self.row(c, "Slow startup", "Choose which apps start with Windows.",
                  [lambda f: btn(f, "Pick what starts", lambda: self.open_settings("startupapps"), "normal", size=9, pady=4)], "start ms-settings:startupapps")
         self.row(c, "Use a local account", "Use this PC without a Microsoft account. Your files and apps stay. Save your BitLocker key first.",
                  [lambda f: btn(f, "Switch to local", self.local_account, "normal", size=9, pady=4)], "Settings › Accounts › Your info › Sign in with a local account instead")
+        lbl(p, "Off: WinMend's lock is set. Not locked: WinMend's setting isn't there, though the feature may already be off in Settings. "
+               "Turn off adds the lock so big updates are less likely to turn it back on.", 9, SUB, wrap=760).pack(anchor="w", pady=(6, 0))
         r = tk.Frame(p, bg=BG)
         r.pack(fill="x", pady=12)
         if has_undo("cleanup"):
