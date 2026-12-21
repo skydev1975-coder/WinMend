@@ -466,7 +466,7 @@ ERRORS = {0x800F081F: "Couldn't find clean repair files", 0x800F0915: "Couldn't 
           0x800F0950: "Couldn't find clean repair files", 0x800F0922: "Not enough space or a .NET problem",
           0x800F0989: "The update couldn't finish installing", 0x800F0993: "The update couldn't finish installing",
           0x80070005: "Access denied", 0x80070002: "Files missing", 0x8007000D: "Files damaged",
-          0x800736B3: "Windows' update files are damaged", 0x80240025: "A setting blocks updates", 0xC1900101: "A driver blocks the update", 0x800F0954: "A setting blocks Windows Update",
+          0x800736B3: "Windows' update files are damaged", 0x800704CF: "Can't reach the network", 0x80070306: "Windows hit errors during the update", 0x80240025: "A setting blocks updates", 0xC1900101: "A driver blocks the update", 0x800F0954: "A setting blocks Windows Update",
           0x40010004: "Stopped before it finished", 0xC000013A: "Stopped before it finished"}
 PROGRESS = re.compile(r"^\[[= ]*\d|^\[=*\s*\d+(\.\d+)?%|^Verification \d+% complete|^\d+(\.\d+)?%$|^Stage \d+:.*\d+ percent|^Progress: \d+ of \d+ done", re.I)
 
