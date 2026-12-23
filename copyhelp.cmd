@@ -9,7 +9,7 @@ cls
 echo.
 echo   ==========  WinMend Rescue: copy files yourself  ==========
 echo.
-echo   The easy way: type  rescue  and pick 8. It saves your personal folders.
+echo   The easy way: type  rescue  and pick 9. It saves your personal folders.
 echo.
 echo   Your WinMend stick for saving files is drive %F%
 echo.

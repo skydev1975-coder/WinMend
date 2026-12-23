@@ -873,7 +873,7 @@ def format_usb(disk, on_line):
     if files:
         try:
             with open(os.path.join(files, FILES_MARK), "w") as fh:
-                fh.write("WinMend Rescue saves your files here (option 8 in the Rescue menu).\r\n"
+                fh.write("WinMend Rescue saves your files here (option 9 in the Rescue menu).\r\n"
                          "This part of the USB is NTFS, so files of any size fit.\r\n")
         except Exception as e:
             on_line(f"Couldn't write {FILES_MARK} ({e}). Saving files still works on the start part.")
@@ -3109,18 +3109,18 @@ def read_text_any(path):
 
 
 class RescueApp:
-    STEPS = [  # key, title, one line, kind (rescue.cmd option or own action)
+    STEPS = [  # key (the same number as in the text menu), title, one line, kind (rescue.cmd option or own action)
         ("1", "Auto-repair startup", "Undo stuck updates, rebuild boot files, repair system files. 20 to 40 minutes.", "primary"),
-        ("R", "Go back in time", "System Restore: put Windows back to a save point. Your files are not touched.", "primary"),
-        ("2", "Undo stuck updates", "For a PC that broke after a Windows update.", "normal"),
-        ("3", "Repair system files", "Finds and fixes damaged Windows files. 15 to 30 minutes.", "normal"),
+        ("2", "Go back in time", "System Restore: put Windows back to a save point. Your files are not touched.", "primary"),
+        ("3", "Undo stuck updates", "For a PC that broke after a Windows update.", "normal"),
+        ("4", "Repair system files", "Finds and fixes damaged Windows files. 15 to 30 minutes.", "normal"),
         ("5", "Rebuild boot files", "For 'boot device not found' or a black screen at start.", "normal"),
-        ("4", "Check and fix the disk", "Fixes drive errors (chkdsk).", "normal"),
-        ("6", "Show why it failed", "Reads Windows' repair log and says what to try.", "normal"),
-        ("7", "Unlock a BitLocker drive", "Needs your 48-digit recovery key (aka.ms/myrecoverykey).", "normal"),
-        ("8", "Copy my files to the USB", "Saves Desktop, Documents, Pictures and more before anything else.", "normal"),
+        ("6", "Check and fix the disk", "Fixes drive errors (chkdsk).", "normal"),
+        ("7", "Show why it failed", "Reads Windows' repair log and says what to try.", "normal"),
+        ("8", "Unlock a BitLocker drive", "Needs your 48-digit recovery key (aka.ms/myrecoverykey).", "normal"),
+        ("9", "Copy my files to the USB", "Saves Desktop, Documents, Pictures and more. Too big for the stick? Pick a bigger drive.", "normal"),
         ("W", "Windows Recovery menu", "Windows' own options: Startup Repair, Reset, UEFI settings.", "normal")]
-    NEEDS_WIN = set("123456R8")
+    NEEDS_WIN = set("1234567" + "9")
 
     def __init__(self):
         self.root = tk.Tk()
@@ -3139,8 +3139,9 @@ class RescueApp:
         self.busy = None
         self.cards = {}
         self.win = None
-        self.rescue = next((f for f in (os.path.join(os.environ.get("WINDIR", r"X:\Windows"), "System32", "rescue.cmd"),
-                                        os.path.join(os.path.dirname(HERE), "rescue.cmd")) if os.path.exists(f)), None)
+        # The rescue.cmd copied with this WinMend.py first (same version, same option numbers), then the one in the startup image
+        self.rescue = next((f for f in (os.path.join(os.path.dirname(HERE), "rescue.cmd"),
+                                        os.path.join(os.environ.get("WINDIR", r"X:\Windows"), "System32", "rescue.cmd")) if os.path.exists(f)), None)
         self.build()
         self.refresh()
         self.root.after(1000, self.poll)
@@ -3162,10 +3163,10 @@ class RescueApp:
             self.status.configure(text="Windows not found. The drive may be locked by BitLocker: click Unlock a BitLocker drive.", fg=GOLD)
         for k, (outer, parts) in self.cards.items():
             off = (self.busy is not None) or (k in self.NEEDS_WIN and not self.win)
-            hl = (not self.win and k == "7")
+            hl = (not self.win and k == "8")
             for w in parts:
                 w.configure(fg=DIM if off and not hl else (GOLD if hl else w._fg))
-            outer.configure(bg=GOLD if hl else (ACC if k in ("1", "R") and not off else LINE))
+            outer.configure(bg=GOLD if hl else (ACC if k in ("1", "2") and not off else LINE))
 
     # ----- screen -----
     def build(self):
@@ -3220,9 +3221,9 @@ class RescueApp:
         if key in self.NEEDS_WIN and not self.win:
             self.note.configure(text="Windows wasn't found. Click Unlock a BitLocker drive first.", fg=GOLD)
             return
-        if key == "6":
+        if key == "7":
             return self.show_why()
-        if key == "R":
+        if key == "2":
             return self.system_restore()
         if DEMO:
             self.note.configure(text=f"[demo] would run: rescue.cmd run {key}", fg=BLUE)
@@ -3282,8 +3283,8 @@ class RescueApp:
             lbl(w, say, 12, TXT, bold=True, wrap=700).pack(anchor="w", padx=20)
             for x in found[:6]:
                 lbl(w, "•  " + x, 10, SUB, wrap=700).pack(anchor="w", padx=28, pady=(4, 0))
-            go = {"undo": ("2", "Undo stuck updates"), "boot": ("5", "Rebuild boot files"), "sfc": ("3", "Repair system files"),
-                  "disk": ("4", "Check and fix the disk"), "restore": ("R", "Go back in time"), "auto": ("1", "Auto-repair startup")}[todo]
+            go = {"undo": ("3", "Undo stuck updates"), "boot": ("5", "Rebuild boot files"), "sfc": ("4", "Repair system files"),
+                  "disk": ("6", "Check and fix the disk"), "restore": ("2", "Go back in time"), "auto": ("1", "Auto-repair startup")}[todo]
             lbl(w, f"Best next step: {go[1]}", 12, ACC, bold=True).pack(anchor="w", padx=20, pady=(14, 0))
         bar = tk.Frame(w, bg=BG)
         bar.pack(side="bottom", fill="x", padx=20, pady=18)
@@ -3367,11 +3368,11 @@ class RescueLayout:
             return self.paint_why(p, st)
         for (key, title, line, kind), r in self.cards():
             off = st["busy"] is not None or (key in RescueApp.NEEDS_WIN and not st["win"])
-            hl = (not st["win"] and key == "7")
+            hl = (not st["win"] and key == "8")
             hover = st["hover"] == key and not off
             p.fill(r, CARD2 if hover else CARD)
-            border = GOLD if hl else (ACC if key in ("1", "R") and not off else LINE)
-            p.frame(r, border, 2 if (hl or key in ("1", "R")) else 1)
+            border = GOLD if hl else (ACC if key in ("1", "2") and not off else LINE)
+            p.frame(r, border, 2 if (hl or key in ("1", "2")) else 1)
             tc = GOLD if hl else (DIM if off else TXT)
             x1, y1, x2, y2 = r
             p.text((x1 + 16, y1 + 12, x2 - 14, y1 + 40), title, 15 if sm else 17, tc, True)
@@ -3435,8 +3436,9 @@ class RescueWin:
         self.st = {"win": None, "busy": None, "hover": None, "note": ("", BLUE), "why": None}
         self.why_go = None
         self.fonts = {}
-        self.rescue = next((f for f in (os.path.join(os.environ.get("WINDIR", r"X:\Windows"), "System32", "rescue.cmd"),
-                                        os.path.join(os.path.dirname(HERE), "rescue.cmd")) if os.path.exists(f)), None)
+        # The rescue.cmd copied with this WinMend.py first (same version, same option numbers), then the one in the startup image
+        self.rescue = next((f for f in (os.path.join(os.path.dirname(HERE), "rescue.cmd"),
+                                        os.path.join(os.environ.get("WINDIR", r"X:\Windows"), "System32", "rescue.cmd")) if os.path.exists(f)), None)
         self.setup_api()
         self.st["win"] = RescueApp.find_win(self)
 
@@ -3626,9 +3628,9 @@ class RescueWin:
         title = next((t for k, t, *_ in RescueApp.STEPS if k == key), key)
         if key in RescueApp.NEEDS_WIN and not self.st["win"]:
             return self.say("Windows wasn't found. Click Unlock a BitLocker drive first.", GOLD)
-        if key == "6":
+        if key == "7":
             return self.show_why()
-        if key == "R":
+        if key == "2":
             exe = os.path.join(os.environ.get("WINDIR", r"X:\Windows"), "System32", "rstrui.exe")
             if os.path.exists(exe):
                 return self.start([exe, f"/offline:{self.st['win']}:\\Windows=active"], "Go back in time")
@@ -3657,8 +3659,8 @@ class RescueWin:
 
     def show_why(self):
         f = f"{self.st['win']}:\\Windows\\System32\\LogFiles\\Srt\\SrtTrail.txt"
-        names = {"undo": ("2", "Undo stuck updates"), "boot": ("5", "Rebuild boot files"), "sfc": ("3", "Repair system files"),
-                 "disk": ("4", "Check and fix the disk"), "restore": ("R", "Go back in time"), "auto": ("1", "Auto-repair startup")}
+        names = {"undo": ("3", "Undo stuck updates"), "boot": ("5", "Rebuild boot files"), "sfc": ("4", "Repair system files"),
+                 "disk": ("6", "Check and fix the disk"), "restore": ("2", "Go back in time"), "auto": ("1", "Auto-repair startup")}
         try:
             n, found, (say, todo) = srt_summary(read_text_any(f))
         except Exception:

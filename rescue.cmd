@@ -28,32 +28,34 @@ call :findusb
 if not defined WIN call :findwin
 cls
 echo.
-echo   ==================  WinMend Rescue  ==================
+echo   ==========================  WinMend Rescue  ==========================
 echo.
+echo   Your PC won't start? Pick a fix. Start with 1, or 2 if it broke after installing something.
 if defined WIN (
-  echo   Windows found on drive %WIN%:
-  echo   In Recovery, drive letters change, so %WIN%: may be your usual C: drive.
+  echo   Windows found on drive %WIN%:  drive letters change in Recovery, this is your usual C: drive.
 ) else (
-  echo   Windows NOT found. The drive may be locked by BitLocker: pick 7 to unlock it.
-  echo   If 7 shows no drives, this stick may lack this PC's disk driver. Make the stick on this PC if you can.
+  echo   Windows NOT found. The drive may be locked by BitLocker: pick 8 to unlock it.
+  echo   If 8 shows no drives, this stick may lack this PC's disk driver. Make the stick on this PC if you can.
 )
 echo.
-echo   [1] Auto-repair startup  (recommended: runs 2, 5 and 3)
-echo   [2] Undo stuck updates
-echo   [3] Repair system files
-echo   [4] Check and fix the disk
-echo   [5] Rebuild boot files
-echo   [6] Show why it failed
-echo   [7] Unlock a BitLocker drive
-echo   [8] Copy my files to this USB
-echo   [9] Restart the PC
-echo   [W] Windows Recovery menu  (System Restore, Startup Repair)
-echo   [0] Exit to Command Prompt
+echo   [1] Auto-repair startup       Undo updates, rebuild boot, repair files. 20-40 min.
+echo   [2] Go back in time           System Restore to a save point. Your files are not touched.
+echo   [3] Undo stuck updates        For a PC that broke after a Windows update.
+echo   [4] Repair system files       Finds and fixes damaged Windows files. 15-30 min.
+echo   [5] Rebuild boot files        For "boot device not found" or a black screen at start.
+echo   [6] Check and fix the disk    Fixes drive errors (chkdsk).
+echo   [7] Show why it failed        Reads Windows' repair log and says what to try.
+echo   [8] Unlock a BitLocker drive  Needs your 48-digit recovery key.
+echo   [9] Copy my files to the USB  Saves Desktop, Documents, Pictures and more.
+echo                                 Too big for the stick? It lets you pick a bigger drive.
+echo   [W] Windows Recovery menu     Startup Repair, Reset, UEFI settings.
 echo.
-echo   Support WinMend:  buymeacoffee.com/skydev1975n
+echo   [R] Restart the PC      [0] Exit to Command Prompt
+echo.
+echo   WinMend - free and open source  -  Support: buymeacoffee.com/skydev1975n
 echo.
 set "c="
-set /p "c=  Type a number and press Enter (Enter alone = 1): "
+set /p "c=  Type a number or letter and press Enter (Enter alone = 1): "
 if not defined c set "c=1"
 set "c=!c:"=!"
 set "c=!c: =!"
@@ -61,18 +63,32 @@ if not defined c set "c=1"
 set "c=!c:~0,1!"
 :pick
 if "!c!"=="0" (echo.>X:\WinMend.exit 2>nul & exit /b)
-if "!c!"=="9" (echo. & echo   Restarting the PC... & wpeutil reboot & exit /b)
+if /i "!c!"=="R" (echo. & echo   Restarting the PC... & wpeutil reboot & exit /b)
 if /i "!c!"=="W" goto winre
-if "!c!"=="7" goto unlock
-for %%n in (1 2 3 4 5 6 8) do if "!c!"=="%%n" if not defined WIN (echo. & echo   Windows not found. Unlock the drive first [7]. & pause & goto menu)
+if "!c!"=="8" goto unlock
+for %%n in (1 2 3 4 5 6 7 9) do if "!c!"=="%%n" if not defined WIN (echo. & echo   Windows not found. Unlock the drive first [8]. & pause & goto menu)
 if "!c!"=="1" goto auto
-if "!c!"=="2" goto revert
-if "!c!"=="3" goto sfc
-if "!c!"=="4" goto disk
+if "!c!"=="2" goto restore
+if "!c!"=="3" goto revert
+if "!c!"=="4" goto sfc
 if "!c!"=="5" goto boot
-if "!c!"=="6" goto why
-if "!c!"=="8" goto copy
+if "!c!"=="6" goto disk
+if "!c!"=="7" goto why
+if "!c!"=="9" goto copy
 goto menu
+
+:restore
+rem System Restore straight on the restore point list (no Troubleshoot screens). Falls back to Windows' Recovery menu.
+if exist X:\Windows\System32\rstrui.exe (
+  echo.
+  echo   Opening System Restore. Pick a restore point, then Next and Finish.
+  X:\Windows\System32\rstrui.exe /offline:%WIN%:\Windows=active
+  goto menu
+)
+echo.
+echo   System Restore is in the Windows Recovery menu: Troubleshoot, Advanced options, System Restore.
+pause
+goto winre
 
 :auto
 echo.
@@ -87,8 +103,8 @@ echo     Undo stuck updates:   !R_REVERT!
 echo     Rebuild boot files:   !R_BOOT!
 echo     Repair system files:  !R_SFC!
 echo.
-echo   Pick 9 to restart and see if Windows starts.
-echo   Still not starting? Pick 6 to see why, or W for System Restore.
+echo   Pick R to restart and see if Windows starts.
+echo   Still not starting? Pick 7 to see why, or 2 to go back in time.
 pause
 goto menu
 
@@ -120,7 +136,7 @@ echo [%date% %time%] chkdsk %WIN%: /f >> "%LOGF%" 2>nul
 chkdsk %WIN%: /f
 set "E=!errorlevel!"
 echo.
-if "!E!"=="0" (echo   Result: no problems found.) else if "!E!"=="1" (echo   Result: problems were found and fixed.) else if "!E!"=="2" (echo   Result: the disk was checked and tidied up.) else (echo   Result: chkdsk could not finish [code !E!]. The drive may be failing: copy your files first [8].)
+if "!E!"=="0" (echo   Result: no problems found.) else if "!E!"=="1" (echo   Result: problems were found and fixed.) else if "!E!"=="2" (echo   Result: the disk was checked and tidied up.) else (echo   Result: chkdsk could not finish [code !E!]. The drive may be failing: copy your files first [9].)
 echo [%date% %time%]    chkdsk exit !E! >> "%LOGF%" 2>nul
 pause
 goto menu
@@ -143,9 +159,10 @@ if exist "%SRT%" (
   )
   if "!HIT!"=="0" echo   The log has no repair results in it.
   echo.
-  echo   Tip: "Boot critical file ... is corrupt"  = pick 3 or 5
-  echo        "A recently serviced boot binary"    = pick 2
+  echo   Tip: "Boot critical file ... is corrupt"  = pick 4 or 5
+  echo        "A recently serviced boot binary"    = pick 3
   echo        "Boot configuration is corrupt"       = pick 5
+  echo        "Number of root causes = 0"           = nothing broken: pick 2, go back in time
 ) else (
   echo   No Automatic Repair log was found.
   echo   That's normal if Windows hasn't tried to repair itself yet. Try 1 first.
@@ -219,7 +236,7 @@ manage-bde -unlock %L%: -RecoveryPassword %K%
 set "E=!errorlevel!"
 if not "!E!"=="0" (
   echo.
-  echo   That didn't unlock it. Check the key: 8 groups of 6 digits with dashes. Then pick 7 again.
+  echo   That didn't unlock it. Check the key: 8 groups of 6 digits with dashes. Then pick 8 again.
   echo [%date% %time%] unlock !L!: failed >> "%LOGF%" 2>nul
 ) else (
   echo.
@@ -233,7 +250,7 @@ goto menu
 :copy
 echo.
 if not defined USB if not defined FILES (
-  echo   The WinMend USB stick was not found. Unplug it, plug it in again, wait 10 seconds, then pick 8 again.
+  echo   The WinMend USB stick was not found. Unplug it, plug it in again, wait 10 seconds, then pick 9 again.
   pause
   goto menu
 )
@@ -290,7 +307,7 @@ if defined NOW if not "!NOW!"=="!LAST!" (
 if exist X:\wm_done.txt goto copydone
 if !T! GEQ 20 if not defined NOW (
   echo.
-  echo   The copy didn't start. Try 8 again, or pick 0 and type  copyhelp  to copy by hand.
+  echo   The copy didn't start. Try 9 again, or pick 0 and type  copyhelp  to copy by hand.
   pause
   goto menu
 )

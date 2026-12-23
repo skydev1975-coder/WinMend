@@ -8,7 +8,7 @@ Free and open source. One readable Python file, so you can see exactly what it d
 >
 > Most PCs that won't start have a bad update, broken startup files or damaged system files. The drive itself is fine. The WinMend Rescue USB starts the PC from the stick instead of Windows, finds your drive, and saves your Desktop, Documents, Downloads, Pictures, Videos, Music and OneDrive to the stick, **before** you try any repair. Files of any size fit, even big videos and AI models.
 >
-> It can't save them if the drive is locked by BitLocker and you don't have the key (option 7 unlocks it if you do), if the drive is physically dying, if the PC's disk needs a driver the stick doesn't have (making the stick on the same PC model avoids this), or if OneDrive files are online-only (those are safe in the cloud).
+> It can't save them if the drive is locked by BitLocker and you don't have the key (option 8 unlocks it if you do), if the drive is physically dying, if the PC's disk needs a driver the stick doesn't have (making the stick on the same PC model avoids this), or if OneDrive files are online-only (those are safe in the cloud).
 >
 > **Tip:** make the Rescue USB today, while your PC works. See [PC won't start?](#pc-wont-start)
 
@@ -77,11 +77,11 @@ On a working PC: plug in a USB stick (8 GB or bigger) or a USB SSD, and click **
 >
 > Use a USB SSD and the whole SSD (minus 2 GB) is room for your files. Before copying, WinMend checks the space. If your files don't fit, it says how much they need and lets you pick a bigger drive.
 
-On the broken PC: start from the USB (tap the boot menu key, often F12, F11, Esc or F9, and pick the USB). After about a minute, the WinMend Rescue menu opens by itself. It finds Windows by itself and can:
+On the broken PC: start from the USB (tap the boot menu key, often F12, F11, Esc or F9, and pick the USB). After about a minute, the WinMend Rescue screen opens by itself: big buttons you click with the mouse. (If a PC can't show it, the same fixes open as a text menu.) It finds Windows by itself and can:
 
-auto-repair startup · undo stuck updates · repair system files · check the disk · rebuild boot files · show why it failed · unlock BitLocker · copy your files to the USB (Desktop, Documents, Downloads, Pictures, Videos, Music, OneDrive) · open Windows' own Recovery menu (W)
+auto-repair startup · go back in time (System Restore) · undo stuck updates · repair system files · check the disk · rebuild boot files · show why it failed · unlock BitLocker · copy your files to the USB, or to a bigger drive if they don't fit (Desktop, Documents, Downloads, Pictures, Videos, Music, OneDrive) · open Windows' own Recovery menu (W)
 
-Want to copy a folder that option 8 doesn't cover? Pick 0, then type `copyhelp`. It shows a short guide with ready-to-use robocopy examples for your stick.
+Want to copy a folder that option 9 doesn't cover? Pick 0, then type `copyhelp`. It shows a short guide with ready-to-use robocopy examples for your stick.
 
 If the menu doesn't open by itself (a USB made with an older WinMend): Troubleshoot › Command Prompt, then type `D:\rescue` (or `E:\rescue`).
 
