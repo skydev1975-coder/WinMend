@@ -1,7 +1,7 @@
 # WinMend changelog
 
 ## 1.3.0 (not released yet)
-- The Rescue USB now opens the full WinMend screen: big buttons you click with the mouse, in WinMend's dark look. Auto-repair, Go back in time (System Restore), Undo stuck updates, Repair system files, Rebuild boot files, Check the disk, Unlock BitLocker, Copy my files, and Windows' own Recovery menu.
+- The Rescue USB now opens the full WinMend screen: big buttons you click with the mouse, in WinMend's dark look. It's drawn with Windows' own windows (like System Restore), so it works inside Windows Recovery, which has no taskbar. Auto-repair, Go back in time (System Restore), Undo stuck updates, Repair system files, Rebuild boot files, Check the disk, Unlock BitLocker, Copy my files, and Windows' own Recovery menu.
 - "Show why it failed" now reads Windows' repair log for you and says the best next step in plain words. When Windows finds nothing broken (common after installing a program or driver), it points you to Go back in time.
 - Make Rescue USB copies the Python already on your PC to the stick (about 40 MB, no download), so the screen works on a PC that won't start.
 - The green text menu is still there as a backup: if the screen can't open on some PC, or you click Text menu, the same fixes work with the keyboard.

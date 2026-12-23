@@ -3306,11 +3306,412 @@ class RescueApp:
     def run(self):
         self.root.mainloop()
 
+# ---------- The same Rescue screen drawn with plain Windows windows (no Tk) ----------
+# Windows Recovery has no taskbar, and Tk (the toolkit the main app uses) crashes without one.
+# So on the stick the screen is drawn with Windows' own drawing calls, like System Restore is.
+def rgb(hexcolor):
+    h = hexcolor.lstrip("#")
+    return int(h[0:2], 16) | (int(h[2:4], 16) << 8) | (int(h[4:6], 16) << 16)
+
+
+class RescueLayout:
+    """What the Rescue screen shows, as boxes and text. Drawn by Windows on the stick, by Pillow in tests."""
+    def __init__(self, w, h):
+        self.w, self.h = w, h
+        self.small = h < 800 or w < 1100
+        self.pad = 18 if self.small else 30
+
+    def cards(self):
+        cols = 2 if self.small else 3
+        pad, gap = self.pad, 12
+        top = 150 if self.small else 175
+        cw = (self.w - 2 * pad - gap * (cols - 1)) // cols
+        ch = 78 if self.small else 92
+        out = []
+        for i, step in enumerate(RescueApp.STEPS):
+            x = pad + (i % cols) * (cw + gap)
+            y = top + (i // cols) * (ch + gap)
+            out.append((step, (x, y, x + cw, y + ch)))
+        return out
+
+    def buttons(self):
+        y2 = self.h - self.pad
+        y1 = y2 - 44
+        return [("restart", "Restart the PC", (self.pad, y1, self.pad + 190, y2)),
+                ("text", "Text menu", (self.pad + 202, y1, self.pad + 342, y2))]
+
+    def why_box(self):
+        top = 150 if self.small else 175
+        return (self.pad, top, self.w - self.pad, min(top + 420, self.h - self.pad - 60))
+
+    def why_buttons(self, label):
+        x, y = self.pad + 20, self.why_box()[3] - 64
+        w1 = max(220, 12 * len(label) + 40)
+        return [("why_go", label, (x, y, x + w1, y + 44)), ("why_close", "Close", (x + w1 + 12, y, x + w1 + 132, y + 44))]
+
+    def paint(self, p, st):
+        """p: painter with fill(rect, color), frame(rect, color, width), text(rect, s, size, color, bold, wrap)."""
+        W, H, pad = self.w, self.h, self.pad
+        sm = self.small
+        p.fill((0, 0, W, H), BG)
+        p.text((pad, pad, W - pad, pad + 50), "WinMend Rescue", 26 if sm else 32, ACC, True)
+        p.text((pad, pad + (48 if sm else 56), W - pad, pad + 80), "Your PC won't start? Pick a fix. Start with Auto-repair, "
+               "or Go back in time if it broke after installing something.", 12 if sm else 14, SUB)
+        if st["win"]:
+            p.text((pad, pad + (78 if sm else 90), W - pad, pad + 120),
+                   f"Windows found on drive {st['win']}:   (drive letters change in Recovery; this is your usual C: drive)", 12 if sm else 13, ACC, True)
+        else:
+            p.text((pad, pad + (78 if sm else 90), W - pad, pad + 120),
+                   "Windows not found. The drive may be locked by BitLocker: click Unlock a BitLocker drive.", 12 if sm else 13, GOLD, True)
+        if st.get("why"):
+            return self.paint_why(p, st)
+        for (key, title, line, kind), r in self.cards():
+            off = st["busy"] is not None or (key in RescueApp.NEEDS_WIN and not st["win"])
+            hl = (not st["win"] and key == "7")
+            hover = st["hover"] == key and not off
+            p.fill(r, CARD2 if hover else CARD)
+            border = GOLD if hl else (ACC if key in ("1", "R") and not off else LINE)
+            p.frame(r, border, 2 if (hl or key in ("1", "R")) else 1)
+            tc = GOLD if hl else (DIM if off else TXT)
+            x1, y1, x2, y2 = r
+            p.text((x1 + 16, y1 + 12, x2 - 14, y1 + 40), title, 15 if sm else 17, tc, True)
+            p.text((x1 + 16, y1 + 40, x2 - 14, y2 - 6), line, 11 if sm else 12, GOLD if hl else (DIM if off else SUB), False, True)
+        for key, label, r in self.buttons():
+            prim = key == "restart"
+            p.fill(r, ("#5ee0b5" if st["hover"] == key else ACC) if prim else ("#353c47" if st["hover"] == key else CARD2))
+            p.text((r[0], r[1], r[2], r[3]), label, 14, ACC_TXT if prim else TXT, True, False, center=True)
+        note, color = st["note"]
+        if note:
+            p.text((pad + 4, H - pad - 44 - 34, W - pad, H - pad - 50), note, 13, color, True)
+        p.text((W - pad - 640, H - pad - 30, W - pad, H - pad), f"WinMend {VERSION}  ·  free and open source  ·  Support: buymeacoffee.com/skydev1975n",
+               11, DIM, False, False, right=True)
+
+    def paint_why(self, p, st):
+        W, H, pad = self.w, self.h, self.pad
+        box = self.why_box()
+        p.fill(box, CARD)
+        p.frame(box, ACC, 2)
+        x, y = box[0] + 20, box[1] + 18
+        p.text((x, y, box[2] - 20, y + 40), "Why Windows didn't start", 20, ACC, True)
+        y += 46
+        say, items, go_label = st["why"]
+        p.text((x, y, box[2] - 20, y + 60), say, 15, TXT, True, True)
+        y += 64
+        for it in items[:6]:
+            p.text((x + 10, y, box[2] - 20, y + 26), "•  " + it, 12, SUB)
+            y += 26
+        p.text((x, y + 10, box[2] - 20, y + 40), "Best next step: " + go_label, 15, ACC, True)
+        for key, label, r in self.why_buttons(go_label):
+            prim = key == "why_go"
+            p.fill(r, ("#5ee0b5" if st["hover"] == key else ACC) if prim else ("#353c47" if st["hover"] == key else CARD2))
+            p.text(r, label, 14, ACC_TXT if prim else TXT, True, False, center=True)
+
+    def hit(self, x, y, st):
+        def inside(r):
+            return r[0] <= x < r[2] and r[1] <= y < r[3]
+        if st.get("why"):
+            for key, _, r in self.why_buttons(st["why"][2]):
+                if inside(r):
+                    return key
+            return None
+        for key, _, r in self.buttons():
+            if inside(r):
+                return key
+        for (key, *_), r in self.cards():
+            if inside(r):
+                return key
+        return None
+
+
+class RescueWin:
+    """WinMend Rescue screen with Windows' own window and drawing calls (works in Windows Recovery)."""
+    def __init__(self):
+        import ctypes.wintypes as wt
+        self.wt = wt
+        self.u = ctypes.WinDLL("user32", use_last_error=True)
+        self.g = ctypes.WinDLL("gdi32", use_last_error=True)
+        self.k = ctypes.WinDLL("kernel32", use_last_error=True)
+        self.proc = None
+        self.st = {"win": None, "busy": None, "hover": None, "note": ("", BLUE), "why": None}
+        self.why_go = None
+        self.fonts = {}
+        self.rescue = next((f for f in (os.path.join(os.environ.get("WINDIR", r"X:\Windows"), "System32", "rescue.cmd"),
+                                        os.path.join(os.path.dirname(HERE), "rescue.cmd")) if os.path.exists(f)), None)
+        self.setup_api()
+        self.st["win"] = RescueApp.find_win(self)
+
+    # ----- Windows API types -----
+    def setup_api(self):
+        wt, u, g, k = self.wt, self.u, self.g, self.k
+        LRESULT = ctypes.c_ssize_t
+        self.WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM)
+
+        class WNDCLASSEXW(ctypes.Structure):
+            _fields_ = [("cbSize", wt.UINT), ("style", wt.UINT), ("lpfnWndProc", self.WNDPROC), ("cbClsExtra", ctypes.c_int),
+                        ("cbWndExtra", ctypes.c_int), ("hInstance", wt.HINSTANCE), ("hIcon", wt.HICON), ("hCursor", wt.HANDLE),
+                        ("hbrBackground", wt.HBRUSH), ("lpszMenuName", wt.LPCWSTR), ("lpszClassName", wt.LPCWSTR), ("hIconSm", wt.HICON)]
+
+        class PAINTSTRUCT(ctypes.Structure):
+            _fields_ = [("hdc", wt.HDC), ("fErase", wt.BOOL), ("rcPaint", wt.RECT), ("fRestore", wt.BOOL),
+                        ("fIncUpdate", wt.BOOL), ("rgbReserved", ctypes.c_byte * 32)]
+        self.WNDCLASSEXW, self.PAINTSTRUCT = WNDCLASSEXW, PAINTSTRUCT
+        sig = [
+            (u.DefWindowProcW, LRESULT, [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]),
+            (u.RegisterClassExW, wt.ATOM, [ctypes.POINTER(WNDCLASSEXW)]),
+            (u.CreateWindowExW, wt.HWND, [wt.DWORD, wt.LPCWSTR, wt.LPCWSTR, wt.DWORD, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                                          ctypes.c_int, wt.HWND, wt.HMENU, wt.HINSTANCE, wt.LPVOID]),
+            (u.ShowWindow, wt.BOOL, [wt.HWND, ctypes.c_int]),
+            (u.UpdateWindow, wt.BOOL, [wt.HWND]),
+            (u.GetMessageW, wt.BOOL, [ctypes.POINTER(wt.MSG), wt.HWND, wt.UINT, wt.UINT]),
+            (u.TranslateMessage, wt.BOOL, [ctypes.POINTER(wt.MSG)]),
+            (u.DispatchMessageW, LRESULT, [ctypes.POINTER(wt.MSG)]),
+            (u.PostQuitMessage, None, [ctypes.c_int]),
+            (u.DestroyWindow, wt.BOOL, [wt.HWND]),
+            (u.SetTimer, ctypes.c_size_t, [wt.HWND, ctypes.c_size_t, wt.UINT, wt.LPVOID]),
+            (u.InvalidateRect, wt.BOOL, [wt.HWND, wt.LPVOID, wt.BOOL]),
+            (u.BeginPaint, wt.HDC, [wt.HWND, ctypes.POINTER(PAINTSTRUCT)]),
+            (u.EndPaint, wt.BOOL, [wt.HWND, ctypes.POINTER(PAINTSTRUCT)]),
+            (u.GetClientRect, wt.BOOL, [wt.HWND, ctypes.POINTER(wt.RECT)]),
+            (u.FillRect, ctypes.c_int, [wt.HDC, ctypes.POINTER(wt.RECT), wt.HBRUSH]),
+            (u.DrawTextW, ctypes.c_int, [wt.HDC, wt.LPCWSTR, ctypes.c_int, ctypes.POINTER(wt.RECT), wt.UINT]),
+            (u.GetSystemMetrics, ctypes.c_int, [ctypes.c_int]),
+            (u.LoadCursorW, wt.HANDLE, [wt.HINSTANCE, wt.LPVOID]),
+            (u.SetCursor, wt.HANDLE, [wt.HANDLE]),
+            (u.SetForegroundWindow, wt.BOOL, [wt.HWND]),
+            (g.CreateSolidBrush, wt.HBRUSH, [wt.COLORREF]),
+            (g.DeleteObject, wt.BOOL, [wt.HGDIOBJ]),
+            (g.SelectObject, wt.HGDIOBJ, [wt.HDC, wt.HGDIOBJ]),
+            (g.SetTextColor, wt.COLORREF, [wt.HDC, wt.COLORREF]),
+            (g.SetBkMode, ctypes.c_int, [wt.HDC, ctypes.c_int]),
+            (g.CreateFontW, wt.HFONT, [ctypes.c_int] * 5 + [wt.DWORD] * 8 + [wt.LPCWSTR]),
+            (g.CreateCompatibleDC, wt.HDC, [wt.HDC]),
+            (g.CreateCompatibleBitmap, wt.HBITMAP, [wt.HDC, ctypes.c_int, ctypes.c_int]),
+            (g.BitBlt, wt.BOOL, [wt.HDC, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wt.HDC, ctypes.c_int, ctypes.c_int, wt.DWORD]),
+            (g.DeleteDC, wt.BOOL, [wt.HDC]),
+            (k.GetModuleHandleW, wt.HMODULE, [wt.LPCWSTR]),
+        ]
+        for fn, res, args in sig:
+            fn.restype, fn.argtypes = res, args
+
+    # ----- painter used by RescueLayout -----
+    def fill(self, r, color):
+        b = self.g.CreateSolidBrush(rgb(color))
+        self.u.FillRect(self.dc, ctypes.byref(self.wt.RECT(*r)), b)
+        self.g.DeleteObject(b)
+
+    def frame(self, r, color, width=1):
+        x1, y1, x2, y2 = r
+        for rr in ((x1, y1, x2, y1 + width), (x1, y2 - width, x2, y2), (x1, y1, x1 + width, y2), (x2 - width, y1, x2, y2)):
+            self.fill(rr, color)
+
+    def font(self, size, bold):
+        key = (size, bold)
+        if key not in self.fonts:
+            self.fonts[key] = self.g.CreateFontW(-int(size * 1.33), 0, 0, 0, 700 if bold else 400, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI")
+        return self.fonts[key]
+
+    def text(self, r, s, size, color, bold=False, wrap=False, center=False, right=False):
+        self.g.SelectObject(self.dc, self.font(size, bold))
+        self.g.SetTextColor(self.dc, rgb(color))
+        self.g.SetBkMode(self.dc, 1)  # transparent
+        flags = 0x10 if wrap else 0x20  # DT_WORDBREAK or DT_SINGLELINE
+        if center:
+            flags |= 0x1 | 0x4  # DT_CENTER | DT_VCENTER
+        elif right:
+            flags |= 0x2
+        flags |= 0x800 | 0x8000  # DT_NOPREFIX | DT_END_ELLIPSIS
+        self.u.DrawTextW(self.dc, s, -1, ctypes.byref(self.wt.RECT(*r)), flags)
+
+    # ----- window -----
+    def run(self):
+        u, wt = self.u, self.wt
+        self.wndproc = self.WNDPROC(self.on_msg)  # keep a reference, or Python frees it
+        hinst = self.k.GetModuleHandleW(None)
+        wc = self.WNDCLASSEXW()
+        wc.cbSize = ctypes.sizeof(self.WNDCLASSEXW)
+        wc.lpfnWndProc = self.wndproc
+        wc.hInstance = hinst
+        wc.hCursor = u.LoadCursorW(None, ctypes.c_void_p(32512))  # IDC_ARROW
+        wc.lpszClassName = "WinMendRescue"
+        if not u.RegisterClassExW(ctypes.byref(wc)):
+            raise OSError(f"RegisterClassExW failed ({ctypes.get_last_error()})")
+        self.hand = u.LoadCursorW(None, ctypes.c_void_p(32649))  # IDC_HAND
+        self.arrow = wc.hCursor
+        sw, sh = u.GetSystemMetrics(0), u.GetSystemMetrics(1)
+        self.layout = RescueLayout(sw, sh)
+        self.hwnd = u.CreateWindowExW(0, "WinMendRescue", "WinMend Rescue", 0x90000000, 0, 0, sw, sh, None, None, hinst, None)  # WS_POPUP|WS_VISIBLE
+        if not self.hwnd:
+            raise OSError(f"CreateWindowExW failed ({ctypes.get_last_error()})")
+        u.ShowWindow(self.hwnd, 5)
+        u.UpdateWindow(self.hwnd)
+        u.SetForegroundWindow(self.hwnd)
+        u.SetTimer(self.hwnd, 1, 1000, None)
+        msg = wt.MSG()
+        while u.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+            u.TranslateMessage(ctypes.byref(msg))
+            u.DispatchMessageW(ctypes.byref(msg))
+
+    def redraw(self):
+        self.u.InvalidateRect(self.hwnd, None, False)
+
+    def on_msg(self, hwnd, msg, wp, lp):
+        try:
+            if msg == 0x000F:  # WM_PAINT
+                ps = self.PAINTSTRUCT()
+                hdc = self.u.BeginPaint(hwnd, ctypes.byref(ps))
+                w, h = self.layout.w, self.layout.h
+                mem = self.g.CreateCompatibleDC(hdc)
+                bmp = self.g.CreateCompatibleBitmap(hdc, w, h)
+                old = self.g.SelectObject(mem, bmp)
+                self.dc = mem
+                self.layout.paint(self, self.st)
+                self.g.BitBlt(hdc, 0, 0, w, h, mem, 0, 0, 0x00CC0020)  # SRCCOPY
+                self.g.SelectObject(mem, old)
+                self.g.DeleteObject(bmp)
+                self.g.DeleteDC(mem)
+                self.u.EndPaint(hwnd, ctypes.byref(ps))
+                return 0
+            if msg == 0x0014:  # WM_ERASEBKGND: drawn in WM_PAINT, no flicker
+                return 1
+            if msg == 0x0200:  # WM_MOUSEMOVE
+                x, y = ctypes.c_short(lp & 0xFFFF).value, ctypes.c_short((lp >> 16) & 0xFFFF).value
+                k = self.layout.hit(x, y, self.st)
+                if k != self.st["hover"]:
+                    self.st["hover"] = k
+                    self.redraw()
+                return 0
+            if msg == 0x0020:  # WM_SETCURSOR
+                self.u.SetCursor(self.hand if self.st["hover"] else self.arrow)
+                return 1
+            if msg == 0x0202:  # WM_LBUTTONUP
+                x, y = ctypes.c_short(lp & 0xFFFF).value, ctypes.c_short((lp >> 16) & 0xFFFF).value
+                k = self.layout.hit(x, y, self.st)
+                if k:
+                    self.click(k)
+                    self.redraw()
+                return 0
+            if msg == 0x0100 and wp == 0x1B:  # Esc = text menu
+                self.close()
+                return 0
+            if msg == 0x0113:  # WM_TIMER
+                self.poll()
+                return 0
+            if msg == 0x0002:  # WM_DESTROY
+                self.u.PostQuitMessage(0)
+                return 0
+        except Exception as e:
+            log(f"Rescue screen error: {e!r}")
+        return self.u.DefWindowProcW(hwnd, msg, wp, lp)
+
+    # ----- actions (same steps as the text menu) -----
+    def say(self, text, color=BLUE):
+        self.st["note"] = (text, color)
+
+    def click(self, key):
+        if key == "restart":
+            if self.st["busy"]:
+                return self.say(f"Wait until {self.st['busy']} has finished.", GOLD)
+            subprocess.Popen(["wpeutil", "reboot"])
+            return
+        if key == "text":
+            return self.close()
+        if key == "why_close":
+            self.st["why"] = None
+            return
+        if key == "why_go":
+            self.st["why"] = None
+            key = self.why_go
+        if self.st["busy"]:
+            return self.say(f"Wait: {self.st['busy']} is still running in its own window.", GOLD)
+        title = next((t for k, t, *_ in RescueApp.STEPS if k == key), key)
+        if key in RescueApp.NEEDS_WIN and not self.st["win"]:
+            return self.say("Windows wasn't found. Click Unlock a BitLocker drive first.", GOLD)
+        if key == "6":
+            return self.show_why()
+        if key == "R":
+            exe = os.path.join(os.environ.get("WINDIR", r"X:\Windows"), "System32", "rstrui.exe")
+            if os.path.exists(exe):
+                return self.start([exe, f"/offline:{self.st['win']}:\\Windows=active"], "Go back in time")
+            key, title = "W", "Windows Recovery menu"
+            self.say("System Restore is in the Windows Recovery menu: Troubleshoot > Advanced options > System Restore.")
+        if not self.rescue:
+            return self.say("rescue.cmd is missing from this USB. Click Text menu, or make the stick again.", RED)
+        self.start([os.environ.get("COMSPEC", "cmd.exe"), "/c", self.rescue, "run", key], title)
+
+    def start(self, args, title):
+        try:
+            self.proc = subprocess.Popen(args, creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
+        except Exception as e:
+            return self.say(f"Couldn't start {title}: {e}", RED)
+        self.st["busy"] = title
+        self.say(f"Running: {title}. Follow the window on top. Don't turn the PC off.", GOLD)
+
+    def poll(self):
+        if self.proc is not None and self.proc.poll() is not None:
+            done = self.st["busy"]
+            self.proc, self.st["busy"] = None, None
+            self.st["win"] = RescueApp.find_win(self)
+            self.say(f"Finished: {done}. Next: Restart the PC to see if Windows starts.", ACC)
+            self.u.SetForegroundWindow(self.hwnd)
+            self.redraw()
+
+    def show_why(self):
+        f = f"{self.st['win']}:\\Windows\\System32\\LogFiles\\Srt\\SrtTrail.txt"
+        names = {"undo": ("2", "Undo stuck updates"), "boot": ("5", "Rebuild boot files"), "sfc": ("3", "Repair system files"),
+                 "disk": ("4", "Check and fix the disk"), "restore": ("R", "Go back in time"), "auto": ("1", "Auto-repair startup")}
+        try:
+            n, found, (say, todo) = srt_summary(read_text_any(f))
+        except Exception:
+            found, say, todo = [], "Windows hasn't written a repair log yet. That's normal if it never tried to repair itself.", "auto"
+        self.why_go, label = names[todo]
+        self.st["why"] = (say, found, label)
+
+    def close(self):
+        self.u.DestroyWindow(self.hwnd)
+
+
+class PilPainter:
+    """Draws RescueLayout into a picture, to check the Windows screen on any computer."""
+    def __init__(self, w, h):
+        from PIL import Image, ImageDraw
+        self.img = Image.new("RGB", (w, h))
+        self.d = ImageDraw.Draw(self.img)
+
+    def fill(self, r, c):
+        self.d.rectangle((r[0], r[1], r[2] - 1, r[3] - 1), fill=c)
+
+    def frame(self, r, c, width=1):
+        self.d.rectangle((r[0], r[1], r[2] - 1, r[3] - 1), outline=c, width=width)
+
+    def text(self, r, s, size, color, bold=False, wrap=False, center=False, right=False):
+        from PIL import ImageFont
+        f = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans%s.ttf" % ("-Bold" if bold else ""), int(size * 1.33 * 0.92))
+        x1, y1, x2, y2 = r
+        lines = [s]
+        if wrap:
+            lines, cur = [], ""
+            for wd in s.split():
+                t = (cur + " " + wd).strip()
+                if self.d.textlength(t, font=f) > x2 - x1 and cur:
+                    lines.append(cur)
+                    cur = wd
+                else:
+                    cur = t
+            lines.append(cur)
+        y = y1
+        for ln in lines:
+            tw = self.d.textlength(ln, font=f)
+            x = x1 + ((x2 - x1 - tw) / 2 if center else (x2 - x1 - tw if right else 0))
+            yy = y1 + (y2 - y1 - size * 1.33) / 2 if center else y
+            self.d.text((x, yy), ln, font=f, fill=color)
+            y += int(size * 1.33 * 1.25)
+
 
 def main():
     if RESCUE:
         log(f"--- WinMend {VERSION} Rescue screen started ---")
-        RescueApp().run()
+        # On the stick: Windows' own windows (Tk crashes in Recovery, which has no taskbar). Demo: the Tk version.
+        (RescueWin() if IS_WIN and not DEMO else RescueApp()).run()
         return
     if IS_WIN and not DEMO and not is_admin():
         if relaunch_as_admin():
