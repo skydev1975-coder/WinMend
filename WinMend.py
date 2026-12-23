@@ -1129,7 +1129,9 @@ class WinMend:
         self.apply_zoom()
         sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
         # Opens at 1452 x 898 (at 100% Windows scaling), never bigger than the screen
-        self.root.geometry(f"{min(int(1452 * self.dpi), sw - 40)}x{min(int(898 * self.dpi), sh - 80)}")
+        ww, wh = min(int(1452 * self.dpi), sw - 40), min(int(898 * self.dpi), sh - 80)
+        # Centered on the screen (a little higher than the middle, so the taskbar doesn't cover the bottom)
+        self.root.geometry(f"{ww}x{wh}+{max(0, (sw - ww) // 2)}+{max(0, (sh - wh) // 2 - 20)}")
         self.root.minsize(min(px(980), sw - 40), min(px(640), sh - 80))
         self.set_icon(self.root)
         self.adv = tk.BooleanVar(value=False)
