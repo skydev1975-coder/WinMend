@@ -4,6 +4,9 @@ rem Free and open source. Made by skyDev - https://antiripple.github.io
 setlocal enabledelayedexpansion
 rem Background copy job started by option 8 (runs quietly while the menu shows the progress bar)
 if /i "%~1"=="bgcopy" goto bgcopy
+rem One option straight away, started by a button on the WinMend screen: "rescue.cmd run 1". The window closes when it's done.
+set "ONE="
+if /i "%~1"=="run" set "ONE=%~2"
 title WinMend Rescue
 color 0A
 rem This menu can run from the USB stick or from inside the stick's startup image (X:).
@@ -12,8 +15,15 @@ set "USB="
 set "WIN="
 set "FILES="
 set "LOGF=X:\WinMend_rescue_log.txt"
+if defined ONE (
+  call :findusb
+  call :findwin
+  set "c=!ONE!"
+  goto pick
+)
 
 :menu
+if defined ONE exit /b
 call :findusb
 if not defined WIN call :findwin
 cls
@@ -49,6 +59,7 @@ set "c=!c:"=!"
 set "c=!c: =!"
 if not defined c set "c=1"
 set "c=!c:~0,1!"
+:pick
 if "!c!"=="0" (echo.>X:\WinMend.exit 2>nul & exit /b)
 if "!c!"=="9" (echo. & echo   Restarting the PC... & wpeutil reboot & exit /b)
 if /i "!c!"=="W" goto winre

@@ -7,10 +7,18 @@
 # Every change WinMend makes is written to the Repair log.
 
 import os, sys, json, time, queue, threading, subprocess, ctypes, datetime, re, shutil, locale, webbrowser, urllib.request
+# On the Rescue USB, Python is a copy without an installer: show it where Tk's files are
+if "--rescue" in sys.argv:
+    _tcl = os.path.join(os.path.dirname(sys.executable), "tcl")
+    for _n in (os.listdir(_tcl) if os.path.isdir(_tcl) else []):
+        if "." in _n and _n.startswith("tcl"):
+            os.environ.setdefault("TCL_LIBRARY", os.path.join(_tcl, _n))
+        elif "." in _n and _n.startswith("tk"):
+            os.environ.setdefault("TK_LIBRARY", os.path.join(_tcl, _n))
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
-VERSION = "1.2.1"
+VERSION = "1.3.0"
 APP = "WinMend"
 
 # ---------- Support and links (shown in the app) ----------
@@ -27,6 +35,7 @@ AI_CHAT_URL = "https://duck.ai"
 
 IS_WIN = os.name == "nt"
 DEMO = (not IS_WIN) or ("--demo" in sys.argv)   # demo: shows the app, runs nothing
+RESCUE = "--rescue" in sys.argv                # the WinMend screen on the Rescue USB
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(os.environ.get("ProgramData", os.path.expanduser("~")), APP) if IS_WIN else os.path.join(os.path.expanduser("~"), ".winmend")
@@ -133,6 +142,14 @@ color 0A
 echo.
 echo   Starting WinMend Rescue...
 if exist %WINDIR%\System32\wpeinit.exe wpeinit
+rem First the WinMend screen (mouse and buttons). It needs the Python copy on the stick.
+rem If it can't start, or the user closes it, the text menu below opens. Nothing is lost either way.
+set "WMD="
+for %%d in (C D E F G H I J K L M N O P Q R S T U V W Y Z) do if not defined WMD if exist "%%d:\rescue.cmd" if exist "%%d:\WinMend\python\python.exe" set "WMD=%%d:\WinMend"
+if defined WMD (
+  echo   Opening the WinMend screen...
+  "%WMD%\python\python.exe" -B "%WMD%\WinMend.py" --rescue
+)
 rem The menu is inside the stick's startup image (X:), so it starts on any PC, whatever drive letter the stick gets.
 rem It runs in its own window process: if anything in it stops, the menu simply opens again. Only option 0 leaves it.
 set /a N=0
@@ -629,9 +646,58 @@ def copy_winmend_to(root, on_line):
     if os.path.exists(os.path.join(HERE, "copyhelp.cmd")):
         shutil.copy(os.path.join(HERE, "copyhelp.cmd"), os.path.join(root, "copyhelp.cmd"))
         on_line("Copied " + os.path.join(root, "copyhelp.cmd"))
+    copy_python_to(os.path.join(tgt, "python"), on_line)
     ok = os.path.exists(os.path.join(root, "rescue.cmd")) and os.path.exists(os.path.join(tgt, "WinMend.py"))
     on_line(f"{root}rescue.cmd and {root}WinMend\\ are on the stick" if ok else f"The files did not appear on {root}")
     return ok, ("Added to " + root) if ok else "Copy failed"
+
+
+PY_SKIP = {"site-packages", "test", "tests", "idlelib", "ensurepip", "turtledemo", "lib2to3", "pydoc_data", "__pycache__",
+           "venv", "unittest", "distutils", "demos", "tzdata"}
+
+
+def copy_python_to(dst, on_line):
+    """Copy this PC's Python onto the stick, so the WinMend screen (mouse and buttons) can open on a PC that won't start.
+    No download. Python's own library goes in one zip file (fast on the stick). Never fails the USB: the text menu still works."""
+    if DEMO:
+        on_line(f"[demo] copy Python to {dst}")
+        return True
+    import zipfile
+    base = sys.base_prefix
+    ver = f"{sys.version_info.major}{sys.version_info.minor}"
+    if "WindowsApps" in base or not os.path.isdir(os.path.join(base, "DLLs")):
+        on_line("This Python can't be copied (Microsoft Store version). The stick will use the text menu.")
+        on_line("For the WinMend screen too: install Python from python.org, then make the stick again.")
+        return False
+    try:
+        shutil.rmtree(dst, ignore_errors=True)
+        os.makedirs(dst, exist_ok=True)
+        on_line("Copying Python for the WinMend screen (about 40 MB)…")
+        for n in os.listdir(base):
+            f = os.path.join(base, n)
+            if os.path.isfile(f) and n.lower().endswith((".exe", ".dll")):
+                shutil.copy(f, dst)
+        shutil.copytree(os.path.join(base, "DLLs"), os.path.join(dst, "DLLs"),
+                        ignore=shutil.ignore_patterns("*.pdb", "_test*", "*_d.pyd"))
+        if os.path.isdir(os.path.join(base, "tcl")):
+            shutil.copytree(os.path.join(base, "tcl"), os.path.join(dst, "tcl"), ignore=shutil.ignore_patterns(*PY_SKIP))
+        lib = os.path.join(base, "Lib")
+        with zipfile.ZipFile(os.path.join(dst, f"python{ver}.zip"), "w", zipfile.ZIP_DEFLATED) as z:
+            for d, subs, files in os.walk(lib):
+                subs[:] = [x for x in subs if x not in PY_SKIP]
+                for n in files:
+                    if n.endswith(".py"):
+                        full = os.path.join(d, n)
+                        z.write(full, os.path.relpath(full, lib))
+        # Fixed search list: Python looks only at its own copy, never at the broken PC's files
+        with open(os.path.join(dst, f"python{ver}._pth"), "w", encoding="ascii") as fh:
+            fh.write(f"python{ver}.zip\nDLLs\n.\n")
+        ok = os.path.exists(os.path.join(dst, "python.exe"))
+        on_line("Python copied: the stick opens the WinMend screen" if ok else "python.exe missing: the stick will use the text menu")
+        return ok
+    except Exception as e:
+        on_line(f"Python not copied ({e}). The stick will use the text menu.")
+        return False
 
 
 def usb_boot_to_winmend(root, on_line):
@@ -2660,7 +2726,7 @@ $o"""
              lambda on_line: add_winmend_to_wim(os.path.join(build_dir(), "boot.wim"), on_line) if not DEMO else (True, "Added")),
             ("Erase and prepare the stick", "A small start part (WINMEND) and the rest for your files, any size (WINMEND-FILES).", prep),
             ("Make the stick able to start a PC", "Copies the startup files and writes the boot list.", need_root(write_boot_files)),
-            ("Add WinMend to the stick", "rescue.cmd and the WinMend folder go to the top of the stick.", need_root(copy_winmend_to)),
+            ("Add WinMend to the stick", "rescue.cmd, the WinMend folder and Python for the WinMend screen.", need_root(copy_winmend_to)),
             ("Check the stick", "Makes sure every file is really there.", need_root(check_stick))],
             done_note="To use it: start the broken PC, tap the boot menu key (often F12, F11, Esc or F9) and pick the USB.")
 
@@ -2700,7 +2766,7 @@ $o"""
         self.job("Make Rescue USB (Windows' tool)", [
             ("Make the recovery stick", "Windows' own tool. Untick 'Back up system files', then Next and Create.", make),
             ("Find the stick", "WinMend finds the stick Windows just made.", find),
-            ("Add WinMend to the stick", "rescue.cmd and the WinMend folder go to the top of the stick.", copy),
+            ("Add WinMend to the stick", "rescue.cmd, the WinMend folder and Python for the WinMend screen.", copy),
             ("Make the stick open WinMend by itself", "Takes 2 to 5 minutes.", boot)],
             done_note="To use it: start the broken PC, tap the boot menu key and pick the USB.")
 
@@ -3001,7 +3067,251 @@ $w=@(Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='Microsoft-Wi
         self.root.mainloop()
 
 
+# =====================================================================
+# WinMend Rescue screen: opens on the Rescue USB when a PC won't start.
+# Each button runs the same tested step as the text menu (rescue.cmd), in its own window.
+# =====================================================================
+def srt_summary(text):
+    """Turn Windows' Automatic Repair log (SrtTrail.txt) into plain words: (what Windows found, what to try)."""
+    low = text.lower()
+    causes = re.findall(r"root cause found:\s*-+\s*(.+)", text, re.I)
+    m = re.search(r"number of root causes\s*=\s*(\d+)", text, re.I)
+    n = int(m.group(1)) if m else len(causes)
+    failed = [t.strip() for t, c in re.findall(r"name:\s*(.+?)\s*\n\s*result:[^\n]*error code\s*=\s*(0x[0-9a-f]+)", text, re.I) if int(c, 16)]
+    ctext = (" ".join(causes) + " " + " ".join(failed)).lower()
+    if "recently serviced boot binary" in low:
+        tip = ("A Windows update broke startup.", "undo")
+    elif "boot configuration" in ctext:
+        tip = ("The boot list is damaged.", "boot")
+    elif "boot critical file" in low or "corrupt" in ctext:
+        tip = ("A Windows system file is damaged.", "sfc")
+    elif "disk" in ctext:
+        tip = ("The drive has errors.", "disk")
+    elif n == 0 and not failed:
+        tip = ("Windows checked startup and found nothing broken. A program, driver or setting change is the likely cause.", "restore")
+    else:
+        tip = ("Windows found a problem it couldn't fix.", "auto")
+    found = [c.strip() for c in causes] + ([f"Tests that failed: {', '.join(failed)}"] if failed else [])
+    return n, found, tip
+
+
+def read_text_any(path):
+    """Windows writes its repair log as UTF-16; other logs are UTF-8 or the local code page."""
+    raw = open(path, "rb").read()
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff") or raw[1:2] == b"\x00":
+        t = raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-16-le", "replace")
+    else:
+        try:
+            t = raw.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            t = raw.decode("mbcs" if IS_WIN else "latin-1", "replace")
+    return t.replace("\r", "").replace("\u200e", "")
+
+
+class RescueApp:
+    STEPS = [  # key, title, one line, kind (rescue.cmd option or own action)
+        ("1", "Auto-repair startup", "Undo stuck updates, rebuild boot files, repair system files. 20 to 40 minutes.", "primary"),
+        ("R", "Go back in time", "System Restore: put Windows back to a save point. Your files are not touched.", "primary"),
+        ("2", "Undo stuck updates", "For a PC that broke after a Windows update.", "normal"),
+        ("3", "Repair system files", "Finds and fixes damaged Windows files. 15 to 30 minutes.", "normal"),
+        ("5", "Rebuild boot files", "For 'boot device not found' or a black screen at start.", "normal"),
+        ("4", "Check and fix the disk", "Fixes drive errors (chkdsk).", "normal"),
+        ("6", "Show why it failed", "Reads Windows' repair log and says what to try.", "normal"),
+        ("7", "Unlock a BitLocker drive", "Needs your 48-digit recovery key (aka.ms/myrecoverykey).", "normal"),
+        ("8", "Copy my files to the USB", "Saves Desktop, Documents, Pictures and more before anything else.", "normal"),
+        ("W", "Windows Recovery menu", "Windows' own options: Startup Repair, Reset, UEFI settings.", "normal")]
+    NEEDS_WIN = set("123456R8")
+
+    def __init__(self):
+        self.root = tk.Tk()
+        self.root.title("WinMend Rescue")
+        self.root.configure(bg=BG)
+        sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+        self.root.geometry(f"{sw}x{sh}+0+0" if not DEMO else "1180x760")
+        try:
+            ico = os.path.join(HERE, "WinMend.ico")
+            if IS_WIN and os.path.exists(ico):
+                self.root.iconbitmap(ico)
+        except Exception:
+            pass
+        self.small = sh < 800 or sw < 1100
+        self.proc = None
+        self.busy = None
+        self.cards = {}
+        self.win = None
+        self.rescue = next((f for f in (os.path.join(os.environ.get("WINDIR", r"X:\Windows"), "System32", "rescue.cmd"),
+                                        os.path.join(os.path.dirname(HERE), "rescue.cmd")) if os.path.exists(f)), None)
+        self.build()
+        self.refresh()
+        self.root.after(1000, self.poll)
+
+    # ----- finding Windows -----
+    def find_win(self):
+        if DEMO:
+            return "C"
+        for d in "CDEFGHIJKLMNOPQRSTUVWYZ":
+            if os.path.exists(f"{d}:\\Windows\\System32\\config\\SYSTEM"):
+                return d
+        return None
+
+    def refresh(self):
+        self.win = self.find_win()
+        if self.win:
+            self.status.configure(text=f"Windows found on drive {self.win}:   (drive letters change in Recovery; this is your usual C: drive)", fg=ACC)
+        else:
+            self.status.configure(text="Windows not found. The drive may be locked by BitLocker: click Unlock a BitLocker drive.", fg=GOLD)
+        for k, (outer, parts) in self.cards.items():
+            off = (self.busy is not None) or (k in self.NEEDS_WIN and not self.win)
+            hl = (not self.win and k == "7")
+            for w in parts:
+                w.configure(fg=DIM if off and not hl else (GOLD if hl else w._fg))
+            outer.configure(bg=GOLD if hl else (ACC if k in ("1", "R") and not off else LINE))
+
+    # ----- screen -----
+    def build(self):
+        r = self.root
+        pad = 18 if self.small else 30
+        top = tk.Frame(r, bg=BG)
+        top.pack(fill="x", padx=pad, pady=(pad, 6))
+        lbl(top, "WinMend Rescue", 22 if self.small else 28, ACC, bold=True).pack(anchor="w")
+        lbl(top, "Your PC won't start? Pick a fix. Start with Auto-repair, or Go back in time if it broke after installing something.",
+            10 if self.small else 12, SUB).pack(anchor="w", pady=(2, 0))
+        self.status = lbl(top, "", 10 if self.small else 11, ACC, bold=True)
+        self.status.pack(anchor="w", pady=(8, 0))
+
+        grid = tk.Frame(r, bg=BG)
+        grid.pack(fill="both", expand=True, padx=pad, pady=8)
+        cols = 2 if self.small else 3
+        for i in range(cols):
+            grid.grid_columnconfigure(i, weight=1, uniform="c")
+        for i, (key, title, line, kind) in enumerate(self.STEPS):
+            outer = tk.Frame(grid, bg=LINE, cursor="hand2")
+            outer.grid(row=i // cols, column=i % cols, sticky="nsew", padx=6, pady=6)
+            inner = tk.Frame(outer, bg=CARD, padx=14, pady=10 if self.small else 14, cursor="hand2")
+            inner.pack(fill="both", expand=True, padx=2 if kind == "primary" else 1, pady=2 if kind == "primary" else 1)
+            t = lbl(inner, title, 12 if self.small else 14, TXT, bold=True, bg=CARD)
+            t.pack(anchor="w")
+            d = lbl(inner, line, 9 if self.small else 10, SUB, bg=CARD)
+            d.pack(anchor="w", fill="x", pady=(3, 0))
+            # Wrap the line to the card's real width, so nothing is cut off on small screens
+            inner.bind("<Configure>", lambda e, d=d: d.configure(wraplength=max(120, e.width - 32)), add="+")
+            t._fg, d._fg = TXT, SUB
+            for w in (outer, inner, t, d):
+                w.bind("<Button-1>", lambda e, k=key, n=title: self.pick(k, n))
+                w.bind("<Enter>", lambda e, f=inner, ws=(inner, t, d): [x.configure(bg=CARD2) for x in ws])
+                w.bind("<Leave>", lambda e, f=inner, ws=(inner, t, d): [x.configure(bg=CARD) for x in ws])
+            self.cards[key] = (outer, (t, d))
+
+        self.note = lbl(r, "", 10 if self.small else 11, BLUE, bold=True, wrap=1100)
+        self.note.pack(anchor="w", padx=pad + 6, pady=(0, 6))
+        bar = tk.Frame(r, bg=BG)
+        bar.pack(fill="x", padx=pad, pady=(0, pad))
+        btn(bar, "Restart the PC", self.restart, "primary", size=12, pady=10,
+            tip="Restart and see if Windows starts. Take the USB out first, or pick Windows in the boot menu.").pack(side="left")
+        btn(bar, "Text menu", self.text_menu, "normal", size=11, pady=10,
+            tip="Close this screen and open the green text menu. Same fixes, with the keyboard.").pack(side="left", padx=10)
+        lbl(bar, f"WinMend {VERSION}  ·  free and open source  ·  Support: buymeacoffee.com/skydev1975n", 9, DIM).pack(side="right")
+
+    # ----- actions -----
+    def pick(self, key, title):
+        if self.busy is not None:
+            self.note.configure(text=f"Wait: {self.busy} is still running in its own window.", fg=GOLD)
+            return
+        if key in self.NEEDS_WIN and not self.win:
+            self.note.configure(text="Windows wasn't found. Click Unlock a BitLocker drive first.", fg=GOLD)
+            return
+        if key == "6":
+            return self.show_why()
+        if key == "R":
+            return self.system_restore()
+        if DEMO:
+            self.note.configure(text=f"[demo] would run: rescue.cmd run {key}", fg=BLUE)
+            return
+        if not self.rescue:
+            self.note.configure(text="rescue.cmd is missing from this USB. Click Text menu, or make the stick again.", fg=RED)
+            return
+        self.start([os.environ.get("COMSPEC", "cmd.exe"), "/c", self.rescue, "run", key], title)
+
+    def start(self, args, title):
+        try:
+            self.proc = subprocess.Popen(args, creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
+        except Exception as e:
+            self.note.configure(text=f"Couldn't start {title}: {e}", fg=RED)
+            return
+        self.busy = title
+        self.note.configure(text=f"Running: {title}. Follow the black window. Don't turn the PC off.", fg=GOLD)
+        self.refresh()
+
+    def poll(self):
+        if self.proc is not None and self.proc.poll() is not None:
+            done, self.busy, self.proc = self.busy, None, None
+            self.refresh()
+            self.note.configure(text=f"Finished: {done}. Next: Restart the PC to see if Windows starts.", fg=ACC)
+        self.root.after(1000, self.poll)
+
+    def system_restore(self):
+        exe = os.path.join(os.environ.get("WINDIR", r"X:\Windows"), "System32", "rstrui.exe")
+        if DEMO:
+            self.note.configure(text=f"[demo] would run: rstrui.exe /offline:{self.win}:\\Windows=active", fg=BLUE)
+            return
+        if os.path.exists(exe):
+            self.start([exe, f"/offline:{self.win}:\\Windows=active"], "Go back in time")
+        elif self.rescue:
+            self.note.configure(text="System Restore opens from the Windows Recovery menu: Troubleshoot > Advanced options > System Restore.", fg=BLUE)
+            self.start([os.environ.get("COMSPEC", "cmd.exe"), "/c", self.rescue, "run", "W"], "Windows Recovery menu")
+
+    def show_why(self):
+        f = f"{self.win}:\\Windows\\System32\\LogFiles\\Srt\\SrtTrail.txt"
+        w = tk.Toplevel(self.root)
+        w.title("Why it failed")
+        w.configure(bg=BG)
+        w.geometry("760x480")
+        w.transient(self.root)
+        lbl(w, "Why Windows didn't start", 16, ACC, bold=True).pack(anchor="w", padx=20, pady=(18, 8))
+        try:
+            text = read_text_any(os.environ.get("WM_SRT", f) if DEMO else f)
+        except Exception:
+            text = None
+        go = None
+        if not text:
+            lbl(w, "Windows hasn't written a repair log yet. That's normal if it never tried to repair itself.", 11, SUB, wrap=700).pack(anchor="w", padx=20)
+            lbl(w, "Try Auto-repair startup first.", 11, TXT, bold=True).pack(anchor="w", padx=20, pady=(10, 0))
+            go = ("1", "Auto-repair startup")
+        else:
+            n, found, (say, todo) = srt_summary(text)
+            lbl(w, say, 12, TXT, bold=True, wrap=700).pack(anchor="w", padx=20)
+            for x in found[:6]:
+                lbl(w, "•  " + x, 10, SUB, wrap=700).pack(anchor="w", padx=28, pady=(4, 0))
+            go = {"undo": ("2", "Undo stuck updates"), "boot": ("5", "Rebuild boot files"), "sfc": ("3", "Repair system files"),
+                  "disk": ("4", "Check and fix the disk"), "restore": ("R", "Go back in time"), "auto": ("1", "Auto-repair startup")}[todo]
+            lbl(w, f"Best next step: {go[1]}", 12, ACC, bold=True).pack(anchor="w", padx=20, pady=(14, 0))
+        bar = tk.Frame(w, bg=BG)
+        bar.pack(side="bottom", fill="x", padx=20, pady=18)
+        btn(bar, go[1], lambda: (w.destroy(), self.pick(go[0], go[1])), "primary", size=11).pack(side="left")
+        btn(bar, "Close", w.destroy, "normal", size=11).pack(side="left", padx=10)
+        lbl(bar, "Log: " + f, 8, DIM).pack(side="right")
+
+    def restart(self):
+        if self.busy is not None:
+            self.note.configure(text=f"Wait until {self.busy} has finished.", fg=GOLD)
+            return
+        if DEMO:
+            self.note.configure(text="[demo] would run: wpeutil reboot", fg=BLUE)
+            return
+        subprocess.Popen(["wpeutil", "reboot"])
+
+    def text_menu(self):
+        self.root.destroy()
+
+    def run(self):
+        self.root.mainloop()
+
+
 def main():
+    if RESCUE:
+        log(f"--- WinMend {VERSION} Rescue screen started ---")
+        RescueApp().run()
+        return
     if IS_WIN and not DEMO and not is_admin():
         if relaunch_as_admin():
             return
