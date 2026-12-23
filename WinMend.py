@@ -64,6 +64,23 @@ def is_admin():
         return False
 
 
+SHOW_PORT = 47863   # WinMend's own "show yourself" line, on this PC only (127.0.0.1)
+
+
+def tell_running_winmend():
+    """If WinMend is already open (maybe hidden by the clock), ask it to show its window. True = it did."""
+    import socket
+    try:
+        if IS_WIN:
+            ctypes.windll.user32.AllowSetForegroundWindow(-1)  # let the open WinMend come to the front
+        with socket.create_connection(("127.0.0.1", SHOW_PORT), timeout=0.5) as c:
+            c.settimeout(1.5)
+            c.sendall(b"show")
+            return c.recv(8) == b"ok"
+    except OSError:
+        return False
+
+
 def relaunch_as_admin():
     exe = sys.executable
     w = os.path.join(os.path.dirname(exe), "pythonw.exe")
@@ -3041,7 +3058,32 @@ $w=@(Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='Microsoft-Wi
     def unhide(self):
         self.root.deiconify()
         self.root.lift()
+        self.root.attributes("-topmost", True)   # Windows doesn't always let a window jump to the front: pin it for a moment
+        self.root.after(300, lambda: self.root.attributes("-topmost", False))
         self.root.focus_force()
+
+    def listen_for_show(self):
+        """Open WinMend again while it's already running: the running one shows its window, no second copy."""
+        import socket
+        try:
+            srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            srv.bind(("127.0.0.1", SHOW_PORT))
+            srv.listen(4)
+        except OSError:
+            return
+
+        def loop():
+            while True:
+                try:
+                    c, _ = srv.accept()
+                    with c:
+                        c.settimeout(2)
+                        if c.recv(8) == b"show":
+                            c.sendall(b"ok")
+                            self.call(self.unhide)
+                except OSError:
+                    continue
+        threading.Thread(target=loop, daemon=True).start()
 
     def close(self):
         if self.tray:
@@ -3067,6 +3109,8 @@ $w=@(Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='Microsoft-Wi
         self.root.destroy()
 
     def run(self):
+        if not DEMO:
+            self.listen_for_show()
         self.root.mainloop()
 
 
@@ -3717,6 +3761,9 @@ def main():
         log(f"--- WinMend {VERSION} Rescue screen started ---")
         # On the stick: Windows' own windows (Tk crashes in Recovery, which has no taskbar). Demo: the Tk version.
         (RescueWin() if IS_WIN and not DEMO else RescueApp()).run()
+        return
+    # Already open (or hidden by the clock)? Show that window instead of starting a second WinMend.
+    if not DEMO and tell_running_winmend():
         return
     if IS_WIN and not DEMO and not is_admin():
         if relaunch_as_admin():
