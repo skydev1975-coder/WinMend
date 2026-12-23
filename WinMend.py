@@ -1128,7 +1128,8 @@ class WinMend:
         self.zoom = float(state_get("zoom", 1.0) or 1.0)
         self.apply_zoom()
         sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
-        self.root.geometry(f"{min(px(1180), sw - 40)}x{min(px(800), sh - 80)}")
+        # Opens at 1452 x 898 (at 100% Windows scaling), never bigger than the screen
+        self.root.geometry(f"{min(int(1452 * self.dpi), sw - 40)}x{min(int(898 * self.dpi), sh - 80)}")
         self.root.minsize(min(px(980), sw - 40), min(px(640), sh - 80))
         self.set_icon(self.root)
         self.adv = tk.BooleanVar(value=False)
