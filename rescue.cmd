@@ -47,7 +47,7 @@ echo   [6] Check and fix the disk    Fixes drive errors (chkdsk).
 echo   [7] Show why it failed        Reads Windows' repair log and says what to try.
 echo   [8] Unlock a BitLocker drive  Needs your 48-digit recovery key.
 echo   [9] Copy my files to the USB  Saves Desktop, Documents, Pictures and more.
-echo                                 Too big for the stick? It lets you pick a bigger drive.
+echo                                 To the stick, or to any other drive this PC sees.
 echo   [W] Windows Recovery menu     Startup Repair, Reset, UEFI settings.
 echo.
 echo   [R] Restart the PC      [0] Exit to Command Prompt
@@ -249,12 +249,8 @@ goto menu
 
 :copy
 echo.
-if not defined USB if not defined FILES (
-  echo   The WinMend USB stick was not found. Unplug it, plug it in again, wait 10 seconds, then pick 9 again.
-  pause
-  goto menu
-)
-set "TO=%USB%"
+set "TO="
+if defined USB set "TO=%USB%"
 if defined FILES set "TO=%FILES%"
 echo   Checking how much space your files need. This can take a minute...
 set /a NEED=0
@@ -270,6 +266,35 @@ for /d %%u in ("%WIN%:\Users\*") do (
       set /a NEED+=SZ
     )
   )
+)
+rem Let the user pick where to save: the stick, or any other drive this PC can see (a second disk, an external drive).
+:copywhere
+echo.
+echo   Your files need about !NEED! MB. Drives you can save to:
+for %%d in (C D E F G H I J K L M N O P Q R S T U V W Y Z) do (
+  if /i not "%%d:"=="%WIN%:" if exist "%%d:\" (
+    call :freemb %%d:
+    set "TAG="
+    if /i "%%d:"=="%TO%" set "TAG=    = this WinMend stick"
+    echo     %%d:   !FREETXT! free!TAG!
+  )
+)
+echo.
+set "L="
+if defined TO (
+  set /p "L=  Press Enter to save to %TO%, or type another drive letter and press Enter: "
+) else (
+  set /p "L=  Type a drive letter and press Enter, or Enter alone to go back: "
+)
+if defined L set "L=!L:"=!"
+if defined L set "L=!L: =!"
+if not defined L if not defined TO goto menu
+if defined L set "TO=!L:~0,1!:"
+if not exist "!TO!\" (
+  echo   Drive !TO! was not found.
+  set "TO="
+  pause
+  goto copywhere
 )
 :pickdest
 if /i "%TO%"=="%WIN%:" (

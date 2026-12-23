@@ -79,7 +79,7 @@ On a working PC: plug in a USB stick (8 GB or bigger) or a USB SSD, and click **
 
 On the broken PC: start from the USB (tap the boot menu key, often F12, F11, Esc or F9, and pick the USB). After about a minute, the WinMend Rescue screen opens by itself: big buttons you click with the mouse. (If a PC can't show it, the same fixes open as a text menu.) It finds Windows by itself and can:
 
-auto-repair startup · go back in time (System Restore) · undo stuck updates · repair system files · check the disk · rebuild boot files · show why it failed · unlock BitLocker · copy your files to the USB, or to a bigger drive if they don't fit (Desktop, Documents, Downloads, Pictures, Videos, Music, OneDrive) · open Windows' own Recovery menu (W)
+auto-repair startup · go back in time (System Restore) · undo stuck updates · repair system files · check the disk · rebuild boot files · show why it failed · unlock BitLocker · copy your files to the USB or to any other drive the PC can see (Desktop, Documents, Downloads, Pictures, Videos, Music, OneDrive) · open Windows' own Recovery menu (W)
 
 Want to copy a folder that option 9 doesn't cover? Pick 0, then type `copyhelp`. It shows a short guide with ready-to-use robocopy examples for your stick.
 

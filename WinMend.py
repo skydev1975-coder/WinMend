@@ -3118,7 +3118,7 @@ class RescueApp:
         ("6", "Check and fix the disk", "Fixes drive errors (chkdsk).", "normal"),
         ("7", "Show why it failed", "Reads Windows' repair log and says what to try.", "normal"),
         ("8", "Unlock a BitLocker drive", "Needs your 48-digit recovery key (aka.ms/myrecoverykey).", "normal"),
-        ("9", "Copy my files to the USB", "Saves Desktop, Documents, Pictures and more. Too big for the stick? Pick a bigger drive.", "normal"),
+        ("9", "Copy my files to the USB", "Saves Desktop, Documents, Pictures and more to the stick, or to any other drive you pick.", "normal"),
         ("W", "Windows Recovery menu", "Windows' own options: Startup Repair, Reset, UEFI settings.", "normal")]
     NEEDS_WIN = set("1234567" + "9")
 
