@@ -488,6 +488,39 @@ CLEANUP = [
       ("HKLM", P + "\\DataCollection", "AllowTelemetry", 1),
       ("HKCU", "Software\\Microsoft\\Windows\\CurrentVersion\\Privacy", "TailoredExperiencesWithDiagnosticDataEnabled", 0)]),
 ]
+# Junk files: (key, name, plain description, PowerShell paths, keep files newer than N days, ticked at start)
+# Only caches and leftovers that Windows and apps make again by themselves. Never documents, photos or settings.
+JUNK_FILES = [
+    ("temp", "Temporary files", "Left behind by installers and apps.",
+     ["$env:TEMP", "$env:windir\\Temp"], 1, True),
+    ("wu", "Windows Update leftovers", "Downloaded update files Windows has already installed.",
+     ["$env:windir\\SoftwareDistribution\\Download"], 10, True),
+    ("do", "Update sharing cache", "Update pieces Windows keeps to share with other PCs (Delivery Optimization).",
+     ["$env:windir\\ServiceProfiles\\NetworkService\\AppData\\Local\\Microsoft\\Windows\\DeliveryOptimization\\Cache"], 0, True),
+    ("wer", "Error reports", "Crash reports waiting to be sent to Microsoft.",
+     ["$env:ProgramData\\Microsoft\\Windows\\WER\\ReportArchive", "$env:ProgramData\\Microsoft\\Windows\\WER\\ReportQueue",
+      "$env:LOCALAPPDATA\\Microsoft\\Windows\\WER", "$env:LOCALAPPDATA\\CrashDumps"], 0, True),
+    ("web", "Browser caches", "Saved copies of web pages (Edge, Chrome, Firefox). Logins and history stay. Close your browsers first.",
+     ["$env:LOCALAPPDATA\\Microsoft\\Edge\\User Data\\*\\Cache", "$env:LOCALAPPDATA\\Microsoft\\Edge\\User Data\\*\\Code Cache",
+      "$env:LOCALAPPDATA\\Google\\Chrome\\User Data\\*\\Cache", "$env:LOCALAPPDATA\\Google\\Chrome\\User Data\\*\\Code Cache",
+      "$env:LOCALAPPDATA\\Mozilla\\Firefox\\Profiles\\*\\cache2"], 0, True),
+    ("bin", "Recycle Bin", "Files you already deleted. Not ticked: check it first if you're not sure.", [], 0, False),
+]
+
+
+def human_size(b):
+    b = float(b or 0)
+    if b >= 1024 ** 3:
+        return f"{b / 1024 ** 3:.1f} GB"
+    if b >= 1024 ** 2:
+        return f"{b / 1024 ** 2:.0f} MB"
+    return "nothing" if b < 1024 else f"{b / 1024:.0f} KB"
+
+
+def junk_ps_paths(paths):
+    return ",".join(f'"{x}"' for x in paths)
+
+
 JUNK = ["Clipchamp.Clipchamp", "Microsoft.BingNews", "Microsoft.MicrosoftSolitaireCollection", "Microsoft.GetHelp",
         "Microsoft.Getstarted", "Microsoft.MicrosoftOfficeHub", "Microsoft.People", "Microsoft.PowerAutomateDesktop",
         "Microsoft.Todos", "MicrosoftCorporationII.MicrosoftFamily", "Microsoft.WindowsFeedbackHub", "Microsoft.ZuneMusic",
@@ -2612,6 +2645,12 @@ $o"""
                  [lambda f: btn(f, "Switch to local", self.local_account, "normal", size=9, pady=4)], "Settings › Accounts › Your info › Sign in with a local account instead")
         lbl(p, "Off: WinMend's lock is set. Not locked: WinMend's setting isn't there, though the feature may already be off in Settings. "
                "Turn off adds the lock so big updates are less likely to turn it back on.", 9, SUB, wrap=760).pack(anchor="w", pady=(6, 0))
+        o, c = card(p)
+        o.pack(fill="x", pady=(12, 0))
+        lbl(c, "Junk files", 11, ACC, bold=True).pack(anchor="w")
+        lbl(c, "Temp files, update leftovers, error reports and browser caches pile up and fill your drive. "
+               "Scan shows how much space they take. You pick what goes. Your own files are never touched.", 9, "#c9d1da", wrap=760).pack(anchor="w")
+        btn(c, "Scan junk files", self.junk_files, "primary", size=10, tip="Only looks. Nothing is deleted until you click Delete.").pack(anchor="w", pady=(8, 0))
         r = tk.Frame(p, bg=BG)
         r.pack(fill="x", pady=12)
         if has_undo("cleanup"):
@@ -2661,6 +2700,85 @@ $o"""
         names = ",".join(f"'{j}'" for j in JUNK)
         self.bg(lambda: ps_json(f"@(Get-AppxPackage | ?{{@({names}) -contains $_.Name}} | %{{$_.Name}})",
                                 ["Clipchamp.Clipchamp", "Microsoft.BingNews", "Microsoft.MicrosoftSolitaireCollection"]), got)
+
+    def junk_files(self):
+        """Scan the junk-file places, show their size, delete what the user ticks."""
+        lines = []
+        for key, name, desc, paths, days, on in JUNK_FILES:
+            if key == "bin":
+                lines.append("$b=0; try{(New-Object -ComObject Shell.Application).NameSpace(10).Items() | %{$b+=$_.Size}}catch{}; "
+                             "$o+=@{k='bin';b=[double]$b}")
+            else:
+                lines.append(f"$b=(Get-ChildItem -Path {junk_ps_paths(paths)} -Recurse -Force -File -EA SilentlyContinue | "
+                             f"?{{$_.LastWriteTime -lt (Get-Date).AddDays(-{days})}} | Measure-Object Length -Sum).Sum; $o+=@{{k='{key}';b=[double]$b}}")
+        script = "$o=@(); " + "; ".join(lines) + "; $o"
+        demo = [{"k": "temp", "b": 2.1e9}, {"k": "wu", "b": 8.4e8}, {"k": "do", "b": 1.3e9}, {"k": "wer", "b": 4.2e7},
+                {"k": "web", "b": 6.1e8}, {"k": "bin", "b": 3.3e8}]
+        self.toast("Scanning junk files… about 30 seconds.")
+
+        def got(r):
+            r = r if isinstance(r, list) else ([r] if r else [])
+            size = {x.get("k"): float(x.get("b") or 0) for x in r if isinstance(x, dict)}
+            w = tk.Toplevel(self.root)
+            w.title(f"{APP} · Junk files")
+            w.configure(bg=BG, padx=20, pady=16)
+            w.transient(self.root)
+            lbl(w, "Pick what to delete", 14, bold=True).pack(anchor="w")
+            lbl(w, "Windows and your apps make these again by themselves. Files in use are skipped.", 9, SUB).pack(anchor="w", pady=(0, 8))
+            vars_ = []
+            total = tk.StringVar()
+
+            def upd():
+                t = sum(size.get(k, 0) for k, v in vars_ if v.get())
+                total.set(f"Delete picked ({human_size(t)})")
+            for key, name, desc, paths, days, on in JUNK_FILES:
+                b = size.get(key, 0)
+                v = tk.BooleanVar(value=on and b > 0)
+                row = tk.Frame(w, bg=BG)
+                row.pack(fill="x", pady=2)
+                tk.Checkbutton(row, text=f"{name}  ·  {human_size(b)}", variable=v, command=upd, bg=BG, fg=TXT, selectcolor=CARD,
+                               activebackground=BG, activeforeground=TXT, font=(FONT, 10, "bold"),
+                               state="normal" if b > 0 else "disabled").pack(anchor="w")
+                lbl(row, desc, 9, SUB, wrap=520).pack(anchor="w", padx=(26, 0))
+                vars_.append((key, v))
+            upd()
+
+            def go():
+                pick = [k for k, v in vars_ if v.get()]
+                w.destroy()
+                if pick:
+                    self.delete_junk(pick)
+            b = btn(w, "", go, "primary")
+            b.configure(textvariable=total)
+            b.pack(anchor="w", pady=(12, 0))
+        self.bg(lambda: ps_json(script, demo), got)
+
+    def delete_junk(self, keys):
+        steps = []
+        for key, name, desc, paths, days, on in JUNK_FILES:
+            if key not in keys:
+                continue
+            if key == "bin":
+                cmd = "Clear-RecycleBin -Force -EA SilentlyContinue"
+            else:
+                cmd = (f"$f=@(Get-ChildItem -Path {junk_ps_paths(paths)} -Recurse -Force -File -EA SilentlyContinue | "
+                       f"?{{$_.LastWriteTime -lt (Get-Date).AddDays(-{days})}}); $b=0; "
+                       "foreach($x in $f){try{$l=$x.Length; Remove-Item -LiteralPath $x.FullName -Force -EA Stop; $b+=$l}catch{}}; "
+                       "'FREED ' + [math]::Round($b/1MB)")
+                if key == "wu":   # Windows Update keeps its folder busy: pause it while cleaning
+                    cmd = "Stop-Service wuauserv,bits -Force -EA SilentlyContinue; " + cmd + "; Start-Service wuauserv,bits -EA SilentlyContinue"
+                if key == "do":
+                    cmd = "Delete-DeliveryOptimizationCache -Force -EA SilentlyContinue; " + cmd
+
+            def f(on_line, cmd=cmd, key=key):
+                if DEMO:
+                    on_line(f"[demo] {cmd[:90]}…")
+                    return True, "Deleted"
+                code, out = run(cmd, ps=True, on_line=on_line)
+                m = re.search(r"FREED (\d+)", out or "")
+                return True, (f"Freed {human_size(int(m.group(1)) * 1048576)}" if m else "Emptied" if key == "bin" else "Done")
+            steps.append((name, desc, f))
+        self.job("Delete junk files", steps, done_note="Files that were in use were skipped. They go next time.")
 
     def local_account(self):
         if self.confirm(APP, "Switch to a local account?\n\nWindows opens 'Your info'. Click 'Sign in with a local account instead' and follow the steps.\n"
