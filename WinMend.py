@@ -1171,10 +1171,7 @@ class WinMend:
         self.root.after(200, self.poll_calls)
         self.start_tray()
         self.root.after(1500, lambda: self.check_updates(quiet=True))
-        lf = state_get("last_fix")
-        if lf and not lf.get("seen"):
-            # First start after a fix (often after a restart): scan by itself so the user sees the result right away
-            self.root.after(900, self.do_scan)
+        # No scan by itself: the Health check page shows the Scan now button, the user decides when.
 
     def seed_state(self):
         if state_get("no_source"):
