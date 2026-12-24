@@ -62,9 +62,17 @@ The WinMend icon by the clock has quick fixes too: right-click it.
 
 ![Make Rescue USB in WinMend: 6 of 6 steps worked](screenshots/winmend-rescue-usb.png)
 
-**On the broken PC**, the stick opens the WinMend Rescue menu by itself (real photos from a test laptop):
+**On the broken PC**, the stick opens the WinMend Rescue screen by itself, with mouse and buttons (real photos from a test laptop):
 
-![WinMend Rescue menu after starting from the USB](screenshots/rescue-menu.jpg)
+![WinMend Rescue screen inside Windows Recovery](screenshots/rescue-screen.jpg)
+
+If a PC can't show the screen, the same fixes open as a text menu:
+
+![WinMend Rescue text menu after starting from the USB](screenshots/rescue-menu.jpg)
+
+Copy my files lists every drive the PC can see. Here an external SSD (F: and G:) showed up right after being plugged in:
+
+![Copy my files: pick the stick or any other drive, with free space shown](screenshots/rescue-save-to-any-drive.jpg)
 
 ![Copy my files: 29.7 GB saved to the USB with a progress bar, 100% done](screenshots/rescue-copy-done.jpg)
 
