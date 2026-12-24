@@ -165,3 +165,5 @@ Every bug found while testing on a real PC, why it happened and how it was fixed
 ## License
 
 MIT · Made by skyDev · [Anti Ripple](https://antiripple.github.io)
+
+**[Get more apps on App Hub](https://antiripple.github.io/hub/)**
