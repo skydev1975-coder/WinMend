@@ -1,7 +1,7 @@
 # WinMend changelog
 
 ## 1.3.0 (not released yet)
-- The Rescue USB now opens the full WinMend screen: big buttons you click with the mouse, in WinMend's dark look. It's drawn with Windows' own windows (like System Restore), so it works inside Windows Recovery, which has no taskbar. Auto-repair, Go back in time (System Restore), Undo stuck updates, Repair system files, Rebuild boot files, Check the disk, Unlock BitLocker, Copy my files, and Windows' own Recovery menu.
+- The Rescue USB now opens the full WinMend screen: big buttons you click with the mouse, in WinMend's dark look. It has the same layout as the WinMend app (top bar, sidebar, cards, support box) and is drawn with Windows' own windows, so it works inside Windows Recovery, which has no taskbar. Auto-repair, Go back in time (System Restore), Undo stuck updates, Repair system files, Rebuild boot files, Check the disk, Unlock BitLocker, Copy my files, and Windows' own Recovery menu.
 - The text menu now matches the screen: same fixes in the same order, each with a one-line description, plus 2 Go back in time (System Restore straight on the restore point list). Restart is now R.
 - Copy my files now lists every drive the PC can see (a second disk, an external drive) with its free space, and lets you pick where to save. Enter alone saves to the stick, like before.
 - "Show why it failed" now reads Windows' repair log for you and says the best next step in plain words. When Windows finds nothing broken (common after installing a program or driver), it points you to Go back in time.

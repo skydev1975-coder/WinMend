@@ -3363,111 +3363,171 @@ def rgb(hexcolor):
 
 
 class RescueLayout:
-    """What the Rescue screen shows, as boxes and text. Drawn by Windows on the stick, by Pillow in tests."""
+    """The Rescue screen in the WinMend app's own layout: top bar, sidebar, cards, support box.
+    Drawn by Windows on the stick, by Pillow in tests. Keys are the text menu's option numbers."""
+    SIDE_ITEMS = [("home", "Fix startup"), ("2", "Go back in time"), ("9", "Copy my files"), ("8", "BitLocker"),
+                  ("7", "Why it failed"), ("W", "Recovery menu"), ("restart", "Restart the PC"), ("text", "Text menu")]
+    LADDER = [("3", "1  Undo stuck updates"), ("4", "2  Repair system files"), ("5", "3  Rebuild boot files"), ("2", "4  Go back in time")]
+    PROBLEMS = [("3", "Broke after an update"), ("2", "Broke after installing something"), ("5", "Black screen at start"),
+                ("6", "Disk errors"), ("8", "Locked by BitLocker"), ("9", "Save my files first"),
+                ("7", "Why did it fail?"), ("W", "Windows Recovery menu")]
+
     def __init__(self, w, h):
         self.w, self.h = w, h
         self.small = h < 800 or w < 1100
-        self.pad = 18 if self.small else 30
+        self.top_h, self.side_w, self.foot_h = 50, 210, 34
+        self.x0 = self.side_w + (24 if self.small else 34)
+        self.x1 = w - (20 if self.small else 30)
+        self.boxes = []  # (key, rect) filled while painting, used for clicks
 
-    def cards(self):
-        cols = 2 if self.small else 3
-        pad, gap = self.pad, 12
-        top = 150 if self.small else 175
-        cw = (self.w - 2 * pad - gap * (cols - 1)) // cols
-        ch = 78 if self.small else 92
-        out = []
-        for i, step in enumerate(RescueApp.STEPS):
-            x = pad + (i % cols) * (cw + gap)
-            y = top + (i // cols) * (ch + gap)
-            out.append((step, (x, y, x + cw, y + ch)))
-        return out
-
-    def buttons(self):
-        y2 = self.h - self.pad
-        y1 = y2 - 44
-        return [("restart", "Restart the PC", (self.pad, y1, self.pad + 190, y2)),
-                ("text", "Text menu", (self.pad + 202, y1, self.pad + 342, y2))]
-
-    def why_box(self):
-        top = 150 if self.small else 175
-        return (self.pad, top, self.w - self.pad, min(top + 420, self.h - self.pad - 60))
-
-    def why_buttons(self, label):
-        x, y = self.pad + 20, self.why_box()[3] - 64
-        w1 = max(220, 12 * len(label) + 40)
-        return [("why_go", label, (x, y, x + w1, y + 44)), ("why_close", "Close", (x + w1 + 12, y, x + w1 + 132, y + 44))]
+    # ----- pieces -----
+    def side_rect(self, i):
+        y = self.top_h + 14 + i * 36
+        return (8, y, self.side_w - 8, y + 32)
 
     def paint(self, p, st):
-        """p: painter with fill(rect, color), frame(rect, color, width), text(rect, s, size, color, bold, wrap)."""
-        W, H, pad = self.w, self.h, self.pad
-        sm = self.small
+        W, H = self.w, self.h
+        self.boxes = []
+        hov = st.get("hover")
         p.fill((0, 0, W, H), BG)
-        p.text((pad, pad, W - pad, pad + 50), "WinMend Rescue", 26 if sm else 32, ACC, True)
-        p.text((pad, pad + (48 if sm else 56), W - pad, pad + 80), "Your PC won't start? Pick a fix. Start with Auto-repair, "
-               "or Go back in time if it broke after installing something.", 12 if sm else 14, SUB)
-        if st["win"]:
-            p.text((pad, pad + (78 if sm else 90), W - pad, pad + 120),
-                   f"Windows found on drive {st['win']}:   (drive letters change in Recovery; this is your usual C: drive)", 12 if sm else 13, ACC, True)
-        else:
-            p.text((pad, pad + (78 if sm else 90), W - pad, pad + 120),
-                   "Windows not found. The drive may be locked by BitLocker: click Unlock a BitLocker drive.", 12 if sm else 13, GOLD, True)
+        # top bar
+        p.fill((0, 0, W, self.top_h), SIDE)
+        p.text((22, 0, 200, self.top_h), "WinMend", 14, TXT, True, center=False, vcenter=True)
+        p.fill((132, 14, 250, 36), "#2a2416")
+        p.text((132, 14, 250, 36), "Rescue mode", 10, GOLD, True, center=True)
+        sup = "Support WinMend:  buymeacoffee.com/skydev1975n"
+        p.fill((W - 380, 10, W - 14, 40), "#2a2416")
+        p.text((W - 380, 10, W - 14, 40), sup, 10, GOLD, True, center=True)
+        # sidebar
+        p.fill((0, self.top_h, self.side_w, H - self.foot_h), SIDE)
+        for i, (key, name) in enumerate(self.SIDE_ITEMS):
+            r = self.side_rect(i)
+            active = key == "home"
+            if active:
+                p.fill(r, "#1f3a33")
+            elif hov == (key, r):
+                p.fill(r, CARD)
+            p.text((r[0] + 14, r[1], r[2], r[3]), "●   " + name, 11, TXT if active else "#c9d1da", active, vcenter=True)
+            if not active:
+                self.boxes.append((key, r))
+        sb = (10, H - self.foot_h - 150, self.side_w - 10, H - self.foot_h - 12)
+        if sb[1] > self.side_rect(len(self.SIDE_ITEMS))[1]:
+            p.fill(sb, "#211c12")
+            p.frame(sb, "#5a4620", 1)
+            p.text((sb[0] + 12, sb[1] + 10, sb[2] - 8, sb[1] + 32), "Support WinMend", 11, GOLD, True)
+            p.text((sb[0] + 12, sb[1] + 34, sb[2] - 8, sb[1] + 70), "Free and open source. Helped you?", 9, SUB, False, True)
+            p.text((sb[0] + 12, sb[1] + 72, sb[2] - 8, sb[1] + 108), "buymeacoffee.com/ skydev1975n", 9, GOLD, True, True)
+            p.text((sb[0] + 12, sb[3] - 24, sb[2] - 8, sb[3] - 6), f"v{VERSION} · by skyDev", 8, DIM)
+        # footer
+        p.fill((0, H - self.foot_h, W, H), SIDE)
+        p.text((self.side_w + 10, H - self.foot_h, W - 20, H), "●  Safe: these fixes don't touch your personal files.", 9, SUB, vcenter=True)
+        p.text((W - 420, H - self.foot_h, W - 20, H), f"WinMend {VERSION}  ·  free and open source", 9, DIM, right=True, vcenter=True)
         if st.get("why"):
             return self.paint_why(p, st)
-        for (key, title, line, kind), r in self.cards():
-            off = st["busy"] is not None or (key in RescueApp.NEEDS_WIN and not st["win"])
-            hl = (not st["win"] and key == "8")
-            hover = st["hover"] == key and not off
-            p.fill(r, CARD2 if hover else CARD)
-            border = GOLD if hl else (ACC if key in ("1", "2") and not off else LINE)
-            p.frame(r, border, 2 if (hl or key in ("1", "2")) else 1)
-            tc = GOLD if hl else (DIM if off else TXT)
-            x1, y1, x2, y2 = r
-            p.text((x1 + 16, y1 + 12, x2 - 14, y1 + 40), title, 15 if sm else 17, tc, True)
-            p.text((x1 + 16, y1 + 40, x2 - 14, y2 - 6), line, 11 if sm else 12, GOLD if hl else (DIM if off else SUB), False, True)
-        for key, label, r in self.buttons():
-            prim = key == "restart"
-            p.fill(r, ("#5ee0b5" if st["hover"] == key else ACC) if prim else ("#353c47" if st["hover"] == key else CARD2))
-            p.text((r[0], r[1], r[2], r[3]), label, 14, ACC_TXT if prim else TXT, True, False, center=True)
+        self.paint_home(p, st)
+
+    def button(self, p, key, r, label, primary, hov, size=13):
+        if primary:
+            p.fill(r, "#5ee0b5" if hov == (key, r) else ACC)
+            p.text(r, label, size, ACC_TXT, True, center=True)
+        else:
+            p.fill(r, "#353c47" if hov == (key, r) else CARD2)
+            p.text(r, label, size, TXT, True, center=True)
+        self.boxes.append((key, r))
+
+    def paint_home(self, p, st):
+        x0, x1, sm, hov = self.x0, self.x1, self.small, st.get("hover")
+        busy = st["busy"]
+        y = self.top_h + (18 if sm else 28)
+        p.text((x0, y, x1, y + 40), "Let's fix your PC", 22 if sm else 25, TXT, True)
+        y += 40 if sm else 46
+        p.text((x0, y, x1, y + 24), "One click. WinMend repairs what stops Windows from starting.", 11 if sm else 12, SUB)
+        y += 32 if sm else 40
+        # status card (green when Windows is found, gold when it isn't)
+        ch = 86 if sm else 100
+        card = (x0, y, x1, y + ch)
+        found = bool(st["win"])
+        p.fill(card, "#1a2a25" if found else "#2a2416")
+        p.frame(card, "#2b5446" if found else "#5a4620", 1)
+        bw = 230 if sm else 250
+        bx = (x1 - bw - 20, y + (ch - 46) // 2, x1 - 20, y + (ch - 46) // 2 + 46)
+        if found:
+            p.text((x0 + 22, y + 14, bx[0] - 16, y + 42), f"Windows found on drive {st['win']}:", 15 if sm else 17, ACC, True)
+            p.text((x0 + 22, y + 44, bx[0] - 16, y + ch - 8), "Start with Auto-repair: it fixes most startup problems. "
+                   "In Recovery, drive letters change: this is your usual C: drive.", 10 if sm else 11, TXT, False, True)
+            self.button(p, "1", bx, "Auto-repair startup", True, hov, 13 if sm else 14)
+        else:
+            p.text((x0 + 22, y + 14, bx[0] - 16, y + 42), "Windows not found", 15 if sm else 17, GOLD, True)
+            p.text((x0 + 22, y + 44, bx[0] - 16, y + ch - 8), "The drive may be locked by BitLocker. Unlock it with your recovery key, "
+                   "then the fixes open up.", 10 if sm else 11, TXT, False, True)
+            self.button(p, "8", bx, "Unlock BitLocker", True, hov, 13 if sm else 14)
+        y += ch + 8
         note, color = st["note"]
-        if note:
-            p.text((pad + 4, H - pad - 44 - 34, W - pad, H - pad - 50), note, 13, color, True)
-        p.text((W - pad - 640, H - pad - 30, W - pad, H - pad), f"WinMend {VERSION}  ·  free and open source  ·  Support: buymeacoffee.com/skydev1975n",
-               11, DIM, False, False, right=True)
+        p.text((x0 + 2, y, x1, y + 22), note or " ", 11 if sm else 12, color, True)
+        y += 26 if sm else 30
+        # the fix ladder
+        lh = 62 if sm else 70
+        box = (x0, y, x1, y + lh)
+        p.fill(box, CARD)
+        p.frame(box, LINE, 1)
+        p.text((x0 + 18, y + 8, x1, y + 26), "Still broken? Try the next fix, gentlest first:", 10, SUB)
+        cx = x0 + 18
+        for key, label in self.LADDER:
+            w = 26 + 7 * len(label)
+            r = (cx, y + 30, cx + w, y + lh - 8)
+            self.button(p, key, r, label, False, hov, 10 if sm else 11)
+            cx += w + 8
+        y += lh + (12 if sm else 18)
+        # what's wrong
+        p.text((x0, y, x1, y + 26), "What's wrong? Click it.", 13 if sm else 15, TXT, True)
+        y += 30 if sm else 36
+        cols, gap = 4, 8
+        bwid = (x1 - x0 - gap * (cols - 1)) // cols
+        bh = 48 if sm else 50
+        for i, (key, label) in enumerate(self.PROBLEMS):
+            bx0 = x0 + (i % cols) * (bwid + gap)
+            by0 = y + (i // cols) * (bh + gap)
+            r = (bx0, by0, bx0 + bwid, by0 + bh)
+            p.fill(r, "#353c47" if hov == (key, r) else CARD)
+            p.text((r[0] + 16, r[1] + 4, r[2] - 10, r[3] - 4), label, 11 if sm else 12, TXT, True, True, vcenter=True)
+            self.boxes.append((key, r))
+        y += 2 * bh + gap + (12 if sm else 18)
+        # restore point card, like the app's
+        rh = 60 if sm else 70
+        if y + rh < self.h - self.foot_h - 6:
+            card = (x0, y, x1, y + rh)
+            p.fill(card, CARD)
+            p.frame(card, LINE, 1)
+            p.text((x0 + 20, y + 8, x1 - 200, y + 32), "Restore point", 13 if sm else 14, TXT, True)
+            p.text((x0 + 20, y + 32, x1 - 200, y + rh - 6), "Put Windows back to a save point. Your files are not touched.", 10 if sm else 11, SUB)
+            self.button(p, "2", (x1 - 180, y + (rh - 40) // 2, x1 - 18, y + (rh - 40) // 2 + 40), "Go back to one", False, hov, 12)
 
     def paint_why(self, p, st):
-        W, H, pad = self.w, self.h, self.pad
-        box = self.why_box()
-        p.fill(box, CARD)
-        p.frame(box, ACC, 2)
-        x, y = box[0] + 20, box[1] + 18
-        p.text((x, y, box[2] - 20, y + 40), "Why Windows didn't start", 20, ACC, True)
-        y += 46
+        x0, x1, hov = self.x0, self.x1, st.get("hover")
+        y = self.top_h + 28
+        p.text((x0, y, x1, y + 40), "Why Windows didn't start", 24, TXT, True)
+        y += 50
         say, items, go_label = st["why"]
-        p.text((x, y, box[2] - 20, y + 60), say, 15, TXT, True, True)
-        y += 64
+        box = (x0, y, x1, min(y + 340, self.h - self.foot_h - 20))
+        p.fill(box, CARD)
+        p.frame(box, ACC, 1)
+        yy = y + 18
+        p.text((x0 + 22, yy, x1 - 22, yy + 56), say, 14, TXT, True, True)
+        yy += 60
         for it in items[:6]:
-            p.text((x + 10, y, box[2] - 20, y + 26), "•  " + it, 12, SUB)
-            y += 26
-        p.text((x, y + 10, box[2] - 20, y + 40), "Best next step: " + go_label, 15, ACC, True)
-        for key, label, r in self.why_buttons(go_label):
-            prim = key == "why_go"
-            p.fill(r, ("#5ee0b5" if st["hover"] == key else ACC) if prim else ("#353c47" if st["hover"] == key else CARD2))
-            p.text(r, label, 14, ACC_TXT if prim else TXT, True, False, center=True)
+            p.text((x0 + 32, yy, x1 - 22, yy + 24), "•  " + it, 11, SUB)
+            yy += 24
+        p.text((x0 + 22, yy + 8, x1 - 22, yy + 34), "Best next step: " + go_label, 14, ACC, True)
+        by = box[3] - 64
+        w1 = max(220, 11 * len(go_label) + 40)
+        self.button(p, "why_go", (x0 + 22, by, x0 + 22 + w1, by + 44), go_label, True, hov, 13)
+        self.button(p, "why_close", (x0 + 34 + w1, by, x0 + 154 + w1, by + 44), "Close", False, hov, 13)
 
-    def hit(self, x, y, st):
-        def inside(r):
-            return r[0] <= x < r[2] and r[1] <= y < r[3]
-        if st.get("why"):
-            for key, _, r in self.why_buttons(st["why"][2]):
-                if inside(r):
-                    return key
-            return None
-        for key, _, r in self.buttons():
-            if inside(r):
-                return key
-        for (key, *_), r in self.cards():
-            if inside(r):
-                return key
+    def hit(self, x, y, st=None):
+        """(key, box) under the mouse, or None."""
+        for key, r in reversed(self.boxes):
+            if r[0] <= x < r[2] and r[1] <= y < r[3]:
+                return (key, r)
         return None
 
 
@@ -3559,7 +3619,13 @@ class RescueWin:
             self.fonts[key] = self.g.CreateFontW(-int(size * 1.33), 0, 0, 0, 700 if bold else 400, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI")
         return self.fonts[key]
 
-    def text(self, r, s, size, color, bold=False, wrap=False, center=False, right=False):
+    def text(self, r, s, size, color, bold=False, wrap=False, center=False, right=False, vcenter=False):
+        if wrap and vcenter:   # Windows can't center wrapped text up and down: measure it, then place it
+            h = self.measure(r, s, size, bold)
+            x1, y1, x2, y2 = r
+            top = y1 + max(0, (y2 - y1 - h) // 2)
+            r = (x1, top, x2, y2)
+            vcenter = False
         self.g.SelectObject(self.dc, self.font(size, bold))
         self.g.SetTextColor(self.dc, rgb(color))
         self.g.SetBkMode(self.dc, 1)  # transparent
@@ -3568,8 +3634,16 @@ class RescueWin:
             flags |= 0x1 | 0x4  # DT_CENTER | DT_VCENTER
         elif right:
             flags |= 0x2
+        if vcenter and not wrap:
+            flags |= 0x4  # DT_VCENTER
         flags |= 0x800 | 0x8000  # DT_NOPREFIX | DT_END_ELLIPSIS
         self.u.DrawTextW(self.dc, s, -1, ctypes.byref(self.wt.RECT(*r)), flags)
+
+    def measure(self, r, s, size, bold):
+        self.g.SelectObject(self.dc, self.font(size, bold))
+        rc = self.wt.RECT(*r)
+        self.u.DrawTextW(self.dc, s, -1, ctypes.byref(rc), 0x10 | 0x400 | 0x800)  # DT_WORDBREAK | DT_CALCRECT | DT_NOPREFIX
+        return rc.bottom - rc.top
 
     # ----- window -----
     def run(self):
@@ -3636,7 +3710,8 @@ class RescueWin:
                 x, y = ctypes.c_short(lp & 0xFFFF).value, ctypes.c_short((lp >> 16) & 0xFFFF).value
                 k = self.layout.hit(x, y, self.st)
                 if k:
-                    self.click(k)
+                    self.click(k[0])
+                    self.st["hover"] = None
                     self.redraw()
                 return 0
             if msg == 0x0100 and wp == 0x1B:  # Esc = text menu
@@ -3732,7 +3807,7 @@ class PilPainter:
     def frame(self, r, c, width=1):
         self.d.rectangle((r[0], r[1], r[2] - 1, r[3] - 1), outline=c, width=width)
 
-    def text(self, r, s, size, color, bold=False, wrap=False, center=False, right=False):
+    def text(self, r, s, size, color, bold=False, wrap=False, center=False, right=False, vcenter=False):
         from PIL import ImageFont
         f = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans%s.ttf" % ("-Bold" if bold else ""), int(size * 1.33 * 0.92))
         x1, y1, x2, y2 = r
@@ -3747,11 +3822,12 @@ class PilPainter:
                 else:
                     cur = t
             lines.append(cur)
-        y = y1
+        lh = int(size * 1.33 * 1.25)
+        y = y1 + ((y2 - y1 - lh * len(lines)) / 2 if (vcenter or center) else 0)
         for ln in lines:
             tw = self.d.textlength(ln, font=f)
             x = x1 + ((x2 - x1 - tw) / 2 if center else (x2 - x1 - tw if right else 0))
-            yy = y1 + (y2 - y1 - size * 1.33) / 2 if center else y
+            yy = y
             self.d.text((x, yy), ln, font=f, fill=color)
             y += int(size * 1.33 * 1.25)
 
