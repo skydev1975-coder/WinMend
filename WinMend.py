@@ -505,6 +505,14 @@ ERRORS = {0x800F081F: "Couldn't find clean repair files", 0x800F0915: "Couldn't 
 PROGRESS = re.compile(r"^\[[= ]*\d|^\[=*\s*\d+(\.\d+)?%|^Verification \d+% complete|^\d+(\.\d+)?%$|^Stage \d+:.*\d+ percent|^Progress: \d+ of \d+ done", re.I)
 
 
+# Update-blocking settings, in plain words (shown on Fix updates, so people see exactly what WinMend found)
+POL_NAMES = {"DisableWindowsUpdateAccess": "Windows Update is locked by a setting",
+             "WUServer": "updates come from a company server (WSUS)",
+             "UseWUServer": "updates come from a company server (WSUS)",
+             "DoNotConnectToWindowsUpdateInternetLocations": "Microsoft's update sites are blocked",
+             "NoAutoUpdate": "automatic updates are turned off"}
+
+
 def plain_error(code):
     c = code & 0xFFFFFFFF
     text = ERRORS.get(c)
@@ -2132,7 +2140,8 @@ $o"""
             self.blocker_data = (svc_off, pol, hosts)
             self.blockers = [
                 ("Update services", "Windows Update needs its services to be allowed to start.", not svc_off, "Turned off: " + ", ".join(svc_off)),
-                ("Settings that block updates", "A tweak or debloat tool can leave these behind (error 0x80240025).", not pol, f"Found {len(pol)}"),
+                ("Settings that block updates", ("Found: " + "; ".join(POL_NAMES.get(n, n) for n in pol) + ".") if pol else
+                 "A tweak or debloat tool can leave these behind (error 0x80240025).", not pol, f"Found {len(pol)}"),
                 ("Microsoft update servers", "The hosts file can block Microsoft's update sites.", hosts == 0, "Blocked"),
                 ("Update tasks", "Scheduled tasks that start updates.", tasks > 0, "Missing (use 'Reinstall Windows, keep my files')"),
             ]

@@ -1,5 +1,8 @@
 # WinMend changelog
 
+## Next version (not released yet)
+- Fix updates now names the setting it found that blocks updates, in plain words (for example "automatic updates are turned off"), instead of just "Found 1".
+
 ## 1.3.0
 - The Rescue USB now opens the full WinMend screen: big buttons you click with the mouse, in WinMend's dark look. It has the same layout as the WinMend app (top bar, sidebar, cards, support box) and is drawn with Windows' own windows, so it works inside Windows Recovery, which has no taskbar. Auto-repair, Go back in time (System Restore), Undo stuck updates, Repair system files, Rebuild boot files, Check the disk, Unlock BitLocker, Copy my files, and Windows' own Recovery menu.
 - The text menu now matches the screen: same fixes in the same order, each with a one-line description, plus 2 Go back in time (System Restore straight on the restore point list). Restart is now R.
