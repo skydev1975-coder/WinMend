@@ -77,6 +77,10 @@ On a working PC: plug in a USB stick (8 GB or bigger) or a USB SSD, and click **
 >
 > Use a USB SSD and the whole SSD (minus 2 GB) is room for your files. Before copying, WinMend checks the space. If your files don't fit, it says how much they need and lets you pick a bigger drive.
 
+> **Save to any drive, not just the stick.** Copy my files lists every drive the PC can see, with its free space: the WinMend stick, a second internal disk, or an external SSD or hard drive. Press Enter to save to the stick, or type another drive's letter.
+> Tested on a real laptop: an external SSD plugged into the USB-C port while WinMend Rescue was already running showed up right away (as F: and G:, its two parts). Just reopen Copy my files, no restart needed.
+> The PC's own Windows drive (usually C:) is left off the list on purpose: it's the drive you're rescuing files from, so saving back onto it wouldn't protect them.
+
 On the broken PC: start from the USB (tap the boot menu key, often F12, F11, Esc or F9, and pick the USB). After about a minute, the WinMend Rescue screen opens by itself: big buttons you click with the mouse. (If a PC can't show it, the same fixes open as a text menu.) It finds Windows by itself and can:
 
 auto-repair startup · go back in time (System Restore) · undo stuck updates · repair system files · check the disk · rebuild boot files · show why it failed · unlock BitLocker · copy your files to the USB or to any other drive the PC can see (Desktop, Documents, Downloads, Pictures, Videos, Music, OneDrive) · open Windows' own Recovery menu (W)
