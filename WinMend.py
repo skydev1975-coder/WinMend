@@ -2710,7 +2710,7 @@ $o"""
                              "$o+=@{k='bin';b=[double]$b}")
             else:
                 lines.append(f"$b=(Get-ChildItem -Path {junk_ps_paths(paths)} -Recurse -Force -File -EA SilentlyContinue | "
-                             f"?{{$_.LastWriteTime -lt (Get-Date).AddDays(-{days})}} | Measure-Object Length -Sum).Sum; $o+=@{{k='{key}';b=[double]$b}}")
+                             f"?{{$_.LastWriteTime -lt (Get-Date).AddDays(-{days}) -and $_.FullName -notlike '*\\WinMendMount*'}} | Measure-Object Length -Sum).Sum; $o+=@{{k='{key}';b=[double]$b}}")
         script = "$o=@(); " + "; ".join(lines) + "; $o"
         demo = [{"k": "temp", "b": 2.1e9}, {"k": "wu", "b": 8.4e8}, {"k": "do", "b": 1.3e9}, {"k": "wer", "b": 4.2e7},
                 {"k": "web", "b": 6.1e8}, {"k": "bin", "b": 3.3e8}]
@@ -2733,6 +2733,8 @@ $o"""
                 total.set(f"Delete picked ({human_size(t)})")
             for key, name, desc, paths, days, on in JUNK_FILES:
                 b = size.get(key, 0)
+                if b < 1048576:   # under 1 MB isn't worth a step: show "nothing" and leave it off
+                    b = size[key] = 0
                 v = tk.BooleanVar(value=on and b > 0)
                 row = tk.Frame(w, bg=BG)
                 row.pack(fill="x", pady=2)
@@ -2762,7 +2764,7 @@ $o"""
                 cmd = "Clear-RecycleBin -Force -EA SilentlyContinue"
             else:
                 cmd = (f"$f=@(Get-ChildItem -Path {junk_ps_paths(paths)} -Recurse -Force -File -EA SilentlyContinue | "
-                       f"?{{$_.LastWriteTime -lt (Get-Date).AddDays(-{days})}}); $b=0; "
+                       f"?{{$_.LastWriteTime -lt (Get-Date).AddDays(-{days}) -and $_.FullName -notlike '*\\WinMendMount*'}}); $b=0; "
                        "foreach($x in $f){try{$l=$x.Length; Remove-Item -LiteralPath $x.FullName -Force -EA Stop; $b+=$l}catch{}}; "
                        "'FREED ' + [math]::Round($b/1MB)")
                 if key == "wu":   # Windows Update keeps its folder busy: pause it while cleaning
