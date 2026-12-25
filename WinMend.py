@@ -1164,7 +1164,7 @@ class Job:
 class WinMend:
     NAV = [("Health check", "home"), ("All tools", "tools"), ("Drive health", "drives"), ("Fix updates", "updates"),
            ("Update news", "news"), ("Zero AI", "zeroai"), ("Remove apps", "apps"), ("BitLocker", "bitlocker"),
-           ("Devices", "devices"), ("Clean up Windows", "cleanup"), ("Rescue USB", "rescue"), ("Go back in time", "restore"),
+           ("Devices", "devices"), ("Junk files", "junk"), ("Clean up Windows", "cleanup"), ("Rescue USB", "rescue"), ("Go back in time", "restore"),
            ("Crash log", "crash"), ("Boot options", "boot"), ("Repair log", "log"), ("Support WinMend", "support")]
 
     def __init__(self):
@@ -2629,6 +2629,8 @@ $o"""
     # ----- Clean up Windows -----
     def page_cleanup(self, p):
         self.header(p, "Clean up Windows", "Turn off ads, nags and slow-downs. Only settings change. Everything has Undo.")
+        self.big_card(p, "Free up space: Junk files", "Temp files, update leftovers, error reports and browser caches. See how much they take, pick what goes.",
+                      "Scan junk files", self.junk_files, tip="Only looks. Nothing is deleted until you click Delete.")
         self.big_card(p, "Clean up all", "Turns off every item below in one click. Nothing gets deleted.", "Clean up all", self.cleanup_all,
                       tip="A restore point is made first. Undo puts it all back.")
         o, c = card(p)
@@ -2645,12 +2647,6 @@ $o"""
                  [lambda f: btn(f, "Switch to local", self.local_account, "normal", size=9, pady=4)], "Settings › Accounts › Your info › Sign in with a local account instead")
         lbl(p, "Off: WinMend's lock is set. Not locked: WinMend's setting isn't there, though the feature may already be off in Settings. "
                "Turn off adds the lock so big updates are less likely to turn it back on.", 9, SUB, wrap=760).pack(anchor="w", pady=(6, 0))
-        o, c = card(p)
-        o.pack(fill="x", pady=(12, 0))
-        lbl(c, "Junk files", 11, ACC, bold=True).pack(anchor="w")
-        lbl(c, "Temp files, update leftovers, error reports and browser caches pile up and fill your drive. "
-               "Scan shows how much space they take. You pick what goes. Your own files are never touched.", 9, "#c9d1da", wrap=760).pack(anchor="w")
-        btn(c, "Scan junk files", self.junk_files, "primary", size=10, tip="Only looks. Nothing is deleted until you click Delete.").pack(anchor="w", pady=(8, 0))
         r = tk.Frame(p, bg=BG)
         r.pack(fill="x", pady=12)
         if has_undo("cleanup"):
@@ -2697,9 +2693,31 @@ $o"""
                 if pick:
                     self.job("Remove junk apps", [(a, "", ("ps", f"Get-AppxPackage -Name '{a}' | Remove-AppxPackage -EA SilentlyContinue")) for a in pick])
             btn(w, "Remove picked apps", go, "primary").pack(anchor="w", pady=(12, 0))
+            self.center_on_app(w)
         names = ",".join(f"'{j}'" for j in JUNK)
         self.bg(lambda: ps_json(f"@(Get-AppxPackage | ?{{@({names}) -contains $_.Name}} | %{{$_.Name}})",
                                 ["Clipchamp.Clipchamp", "Microsoft.BingNews", "Microsoft.MicrosoftSolitaireCollection"]), got)
+
+    def page_junk(self, p):
+        self.header(p, "Junk files", "Free up space. Temp files and leftovers pile up and fill your drive. Your own files are never touched.")
+        self.big_card(p, "Scan junk files", "See how much space each kind of junk takes, then pick what goes.", "Scan junk files", self.junk_files,
+                      tip="Only looks. Nothing is deleted until you click Delete.")
+        o, c = card(p)
+        o.pack(fill="x")
+        lbl(c, "What WinMend cleans", 11, ACC, bold=True).pack(anchor="w", pady=(0, 4))
+        for key, name, desc, paths, days, on in JUNK_FILES:
+            lbl(c, f"●  {name}", 10, TXT, bold=True).pack(anchor="w", pady=(4, 0))
+            lbl(c, desc, 9, SUB, wrap=760).pack(anchor="w", padx=(18, 0))
+        lbl(p, "Files in use are skipped and go next time. Never touched: documents, photos, downloads, settings, logins and browser history.",
+            9, SUB, wrap=760).pack(anchor="w", pady=(8, 0))
+
+    def center_on_app(self, w):
+        """Open a pop-up window in the middle of WinMend, not in the corner of the screen."""
+        w.update_idletasks()
+        r = self.root
+        x = r.winfo_rootx() + (r.winfo_width() - w.winfo_reqwidth()) // 2
+        y = r.winfo_rooty() + (r.winfo_height() - w.winfo_reqheight()) // 3
+        w.geometry(f"+{max(0, x)}+{max(0, y)}")
 
     def junk_files(self):
         """Scan the junk-file places, show their size, delete what the user ticks."""
@@ -2753,6 +2771,7 @@ $o"""
             b = btn(w, "", go, "primary")
             b.configure(textvariable=total)
             b.pack(anchor="w", pady=(12, 0))
+            self.center_on_app(w)
         self.bg(lambda: ps_json(script, demo), got)
 
     def delete_junk(self, keys):

@@ -1,7 +1,8 @@
 # WinMend changelog
 
 ## Next version (not released yet)
-- New: Junk files on Clean up Windows. Scan shows how much space temp files, Windows Update leftovers, the update sharing cache, error reports, browser caches and the Recycle Bin take. You pick what goes. Your own files are never touched, and files in use are skipped.
+- Pop-up windows (Junk files, Pick apps to remove) open in the middle of WinMend instead of the top-left corner.
+- New: Junk files, with its own page in the sidebar and a card at the top of Clean up Windows. Scan shows how much space temp files, Windows Update leftovers, the update sharing cache, error reports, browser caches and the Recycle Bin take. You pick what goes. Your own files are never touched, and files in use are skipped.
 - Fix updates now names the setting it found that blocks updates, in plain words (for example "automatic updates are turned off"), instead of just "Found 1".
 
 ## 1.3.0
