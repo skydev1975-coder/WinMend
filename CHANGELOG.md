@@ -1,6 +1,7 @@
 # WinMend changelog
 
 ## Next version (not released yet)
+- README: Zero AI also finds the Copilot app on Windows 10 (seen on a Windows 10 22H2 laptop after end of support).
 - Crash log: app crashes now show the app's real name (and the part that crashed) even when Windows' crash message is missing, instead of "App crash: app". Repair app now says which app to look for.
 
 ## 1.3.1 (Dec 28, 2026)

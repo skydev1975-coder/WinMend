@@ -52,6 +52,8 @@ No Python yet? WinMend.bat opens the free download page. Install it, tick **Add 
 | Boot options | Restart into Safe Mode, Recovery, BIOS and more with one click. Goes back to normal by itself |
 | Activity panel | Opens beside WinMend during every fix, with each step, live details and the Repair log with the exact commands |
 
+**Copilot shows up on Windows 10 too.** On our Windows 10 22H2 test laptop, after Windows 10's end of support, WinMend's Zero AI found the Copilot app installed. Zero AI shows it as **Partly off: app still installed**, and **Turn off** removes it. Zero AI works on Windows 10 and 11.
+
 Switch **Simple / Advanced** at the top. Advanced shows the real Windows command behind every button.
 
 Text too small (for example on a 4K screen or a TV)? Click **A+** at the top, or press **Ctrl** and **+**. **A−** or **Ctrl** and **−** makes it smaller, and **Ctrl** and **0** goes back to 100%. WinMend remembers your choice.
