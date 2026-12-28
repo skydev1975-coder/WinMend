@@ -290,10 +290,36 @@ def app_installed(prefix):
     return False
 
 
+def desktop_app_installed(display_name, publisher="Microsoft"):
+    """True if a normal (non-Store) app with this exact name is in Installed apps. The new Copilot app is this kind."""
+    if not IS_WIN or DEMO:
+        return False
+    places = [(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+              (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"),
+              (winreg.HKEY_CURRENT_USER, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall")]
+    for hive, key in places:
+        try:
+            with winreg.OpenKey(hive, key) as k:
+                i = 0
+                while True:
+                    sub = winreg.EnumKey(k, i); i += 1
+                    try:
+                        with winreg.OpenKey(k, sub) as a:
+                            name = winreg.QueryValueEx(a, "DisplayName")[0]
+                            pub = winreg.QueryValueEx(a, "Publisher")[0]
+                        if name == display_name and str(pub).startswith(publisher):
+                            return True
+                    except OSError:
+                        pass
+        except OSError:
+            pass
+    return False
+
+
 def zero_state(name, regs):
     """Zero AI row status. Copilot also counts its app: settings off but the app still installed is only Partly off."""
     st = lock_state(regs)
-    if name == "Copilot" and app_installed("Microsoft.Copilot_"):
+    if name == "Copilot" and (app_installed("Microsoft.Copilot_") or desktop_app_installed("Copilot")):
         return ("● Partly off: app still installed", GOLD)
     return st
 
@@ -473,7 +499,13 @@ ZERO_AI = [
     ("Copilot", "Turns off Copilot in Windows and removes the Copilot app.",
      [("HKLM", P + "\\WindowsCopilot", "TurnOffWindowsCopilot", 1), ("HKCU", P + "\\WindowsCopilot", "TurnOffWindowsCopilot", 1),
       ("HKCU", "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "ShowCopilotButton", 0)],
-     "Get-AppxPackage -AllUsers *Microsoft.Copilot* | Remove-AppxPackage -AllUsers -EA SilentlyContinue; 'Copilot app removed'"),
+     "Get-AppxPackage -AllUsers *Microsoft.Copilot* | Remove-AppxPackage -AllUsers -EA SilentlyContinue; "
+     "$k='HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*'; "
+     "foreach($a in (Get-ItemProperty $k -EA 0 | ?{$_.DisplayName -eq 'Copilot' -and $_.Publisher -like 'Microsoft*'})){ "
+     "$u=if($a.QuietUninstallString){$a.QuietUninstallString}else{$a.UninstallString}; "
+     "if($u -like '*setup.exe*' -and $u -notlike '*force-uninstall*'){$u+=' --force-uninstall'}; "
+     "Start-Process cmd.exe -ArgumentList '/c',$u -Wait -WindowStyle Hidden }; "
+     "'Copilot app removed'"),
     ("Recall", "Stops screen snapshots and keeps Recall from turning on.",
      [("HKLM", P + "\\WindowsAI", "DisableAIDataAnalysis", 1), ("HKCU", P + "\\WindowsAI", "DisableAIDataAnalysis", 1),
       ("HKLM", P + "\\WindowsAI", "AllowRecallEnablement", 0)], None),
