@@ -504,6 +504,7 @@ ZERO_AI = [
      "foreach($a in (Get-ItemProperty $k -EA 0 | ?{$_.DisplayName -eq 'Copilot' -and $_.Publisher -like 'Microsoft*'})){ "
      "$u=if($a.QuietUninstallString){$a.QuietUninstallString}else{$a.UninstallString}; "
      "if($u -like '*setup.exe*' -and $u -notlike '*force-uninstall*'){$u+=' --force-uninstall'}; "
+     "if($u -match 'msiexec'){$u=($u -replace '/I\\{','/X{') + ' /qn /norestart'}; "
      "Start-Process cmd.exe -ArgumentList '/c',$u -Wait -WindowStyle Hidden }; "
      "'Copilot app removed'"),
     ("Recall", "Stops screen snapshots and keeps Recall from turning on.",
