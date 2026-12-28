@@ -493,20 +493,54 @@ BOOT = {
              "bcdedit /set {bootmgr} displaybootmenu yes & bcdedit /timeout 10 & bcdedit /set {default} bootmenupolicy legacy & shutdown /r /t 10"),
 }
 
+# Removes the Copilot app: the Store kind, and the new desktop kind (an MSI).
+# If the MSI uninstall breaks because its files are already gone, WinMend clears the leftover
+# Installed apps entry, after saving a backup of it in C:\ProgramData\WinMend\Backup.
+COPILOT_REMOVE_PS = r"""
+Get-AppxPackage -AllUsers *Microsoft.Copilot* | Remove-AppxPackage -AllUsers -EA SilentlyContinue
+$k='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*','HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*'
+$find={ Get-ItemProperty $k -EA 0 | ?{$_.DisplayName -eq 'Copilot' -and $_.Publisher -like 'Microsoft*'} }
+foreach($a in (& $find)){
+  $u=if($a.QuietUninstallString){$a.QuietUninstallString}else{$a.UninstallString}
+  if($u -like '*setup.exe*' -and $u -notlike '*force-uninstall*'){$u+=' --force-uninstall'}
+  if($u -match 'msiexec'){$u=($u -replace '/I\{','/X{') + ' /qn /norestart'}
+  Start-Process cmd.exe -ArgumentList '/c',$u -Wait -WindowStyle Hidden
+}
+$left=@(& $find)
+foreach($a in $left){
+  $g=$a.PSChildName
+  if($g -notmatch '^\{[0-9A-Fa-f-]{36}\}$'){ continue }
+  $loc=$a.InstallLocation
+  if($loc -and (Test-Path $loc)){ "Copilot files are still in $loc, so WinMend left them alone."; continue }
+  $h=($g.Trim('{}') -replace '-','').ToUpper()
+  $pk=(-join $h.Substring(0,8)[7..0])+(-join $h.Substring(8,4)[3..0])+(-join $h.Substring(12,4)[3..0])
+  foreach($i in 0..7){ $two=$h.Substring(16+2*$i,2); $pk+="$($two[1])$($two[0])" }
+  $keys=@(($a.PSPath -replace '^.*::',''),
+    "HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Installer\Products\$pk",
+    "HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Installer\Features\$pk",
+    "HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Installer\UserData\S-1-5-18\Products\$pk")
+  $bk="$env:ProgramData\WinMend\Backup\Copilot leftovers $(Get-Date -f yyyy-MM-dd_HHmm)"
+  New-Item -ItemType Directory -Force $bk | Out-Null
+  $n=0
+  foreach($key in $keys){
+    reg query "$key" 2>$null | Out-Null
+    if($LASTEXITCODE -ne 0){ continue }
+    $n++; reg export "$key" "$bk\$n.reg" /y | Out-Null
+    reg delete "$key" /f | Out-Null
+  }
+  "Copilot's files were already gone, so its uninstaller couldn't run. Cleared the leftover entry. Backup: $bk"
+}
+if(@(& $find).Count -eq 0){ 'Copilot app removed' } else { 'Copilot app is still listed' }
+"""
+
+
 # Zero AI: each item is (name, plain words, list of registry changes, extra PowerShell or None)
 P = "SOFTWARE\\Policies\\Microsoft\\Windows"
 ZERO_AI = [
     ("Copilot", "Turns off Copilot in Windows and removes the Copilot app.",
      [("HKLM", P + "\\WindowsCopilot", "TurnOffWindowsCopilot", 1), ("HKCU", P + "\\WindowsCopilot", "TurnOffWindowsCopilot", 1),
       ("HKCU", "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "ShowCopilotButton", 0)],
-     "Get-AppxPackage -AllUsers *Microsoft.Copilot* | Remove-AppxPackage -AllUsers -EA SilentlyContinue; "
-     "$k='HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*','HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*'; "
-     "foreach($a in (Get-ItemProperty $k -EA 0 | ?{$_.DisplayName -eq 'Copilot' -and $_.Publisher -like 'Microsoft*'})){ "
-     "$u=if($a.QuietUninstallString){$a.QuietUninstallString}else{$a.UninstallString}; "
-     "if($u -like '*setup.exe*' -and $u -notlike '*force-uninstall*'){$u+=' --force-uninstall'}; "
-     "if($u -match 'msiexec'){$u=($u -replace '/I\\{','/X{') + ' /qn /norestart'}; "
-     "Start-Process cmd.exe -ArgumentList '/c',$u -Wait -WindowStyle Hidden }; "
-     "'Copilot app removed'"),
+     COPILOT_REMOVE_PS),
     ("Recall", "Stops screen snapshots and keeps Recall from turning on.",
      [("HKLM", P + "\\WindowsAI", "DisableAIDataAnalysis", 1), ("HKCU", P + "\\WindowsAI", "DisableAIDataAnalysis", 1),
       ("HKLM", P + "\\WindowsAI", "AllowRecallEnablement", 0)], None),
