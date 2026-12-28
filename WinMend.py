@@ -275,17 +275,19 @@ def app_installed(prefix):
     """True if a Store app (for example "Microsoft.Copilot_") is installed for this user. Reads Windows' own app list, fast."""
     if not IS_WIN or DEMO:
         return False
-    try:
-        key = r"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages"
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as k:
-            i = 0
-            while True:
-                name = winreg.EnumKey(k, i)
-                if name.lower().startswith(prefix.lower()):
-                    return True
-                i += 1
-    except OSError:
-        return False
+    places = [(winreg.HKEY_CURRENT_USER, r"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages"),
+              (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Appx\AppxAllUserStore\Applications")]
+    for hive, key in places:   # this user's apps, then apps installed for every user
+        try:
+            with winreg.OpenKey(hive, key) as k:
+                i = 0
+                while True:
+                    if winreg.EnumKey(k, i).lower().startswith(prefix.lower()):
+                        return True
+                    i += 1
+        except OSError:
+            pass
+    return False
 
 
 def zero_state(name, regs):
