@@ -3103,7 +3103,7 @@ $o"""
 $e=@(Get-WinEvent -FilterHashtable @{LogName='System';Id=1001,41;StartTime=$since} -EA SilentlyContinue)
 $a=@(Get-WinEvent -FilterHashtable @{LogName='Application';Id=1000;StartTime=$since} -EA SilentlyContinue)
 $w=@(Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='Microsoft-Windows-WHEA-Logger';StartTime=$since} -EA SilentlyContinue)
-@(($e+$a+$w)|Sort-Object TimeCreated -Descending|Select-Object -First 25|%{@{t=$_.TimeCreated.ToString('yyyy-MM-dd HH:mm');id=$_.Id;p=$_.ProviderName;m=(($_.Message -split "`n")[0..3] -join ' ')}})"""
+@(($e+$a+$w)|Sort-Object TimeCreated -Descending|Select-Object -First 25|%{@{t=$_.TimeCreated.ToString('yyyy-MM-dd HH:mm');id=$_.Id;p=$_.ProviderName;m=(($_.Message -split "`n")[0..3] -join ' ');a=$(if($_.Id -eq 1000 -and $_.Properties.Count -gt 3){[string]$_.Properties[0].Value});d=$(if($_.Id -eq 1000 -and $_.Properties.Count -gt 3){[string]$_.Properties[3].Value})}})"""
             demo = [{"t": "2026-12-16 21:42", "id": 1001, "p": "Microsoft-Windows-WER-SystemErrorReporting", "m": "The computer has rebooted from a bugcheck. The bugcheck was: 0x000000d1 (0x0000000000000000, ...)."},
                     {"t": "2026-12-15 11:03", "id": 41, "p": "Microsoft-Windows-Kernel-Power", "m": "The system has rebooted without cleanly shutting down first."},
                     {"t": "2026-12-14 18:20", "id": 1000, "p": "Application Error", "m": "Faulting application name: steam.exe, version: 10.0 Faulting module name: steamclient64.dll"},
@@ -3158,8 +3158,10 @@ $w=@(Get-WinEvent -FilterHashtable @{LogName='System';ProviderName='Microsoft-Wi
         if pid == 1000:
             app = re.search(r"application name:\s*([^,\s]+)", m, re.I)
             mod = re.search(r"module name:\s*([^,\s]+)", m, re.I)
-            return (when, "App crash: " + (app.group(1) if app else "app"), GOLD, f"Crashed in {mod.group(1) if mod else 'unknown part'}.",
-                    ("Repair app", lambda: self.open_settings("appsfeatures"), "Opens Installed apps. Pick the app › Modify or Repair."))
+            name = (app.group(1) if app else "") or (x.get("a") or "").strip() or "an app"   # message text can be missing: use the event's own fields
+            part = (mod.group(1) if mod else "") or (x.get("d") or "").strip() or "an unknown part"
+            return (when, "App crash: " + name, GOLD, f"Crashed in {part}.",
+                    ("Repair app", lambda: self.open_settings("appsfeatures"), f"Opens Installed apps. Find {name} › ⋯ › Modify or Repair. If it keeps crashing, uninstall and install it again."))
         if "WHEA" in x.get("p", ""):
             return (when, "Hardware warning", BLUE, "The hardware reported an error" + (" and fixed it by itself." if "corrected" in m.lower() else "."), None)
         return (when, "Problem", GOLD, m[:120], None)

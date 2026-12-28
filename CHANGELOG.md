@@ -1,5 +1,8 @@
 # WinMend changelog
 
+## Next version (not released yet)
+- Crash log: app crashes now show the app's real name (and the part that crashed) even when Windows' crash message is missing, instead of "App crash: app". Repair app now says which app to look for.
+
 ## 1.3.1 (Dec 28, 2026)
 - Remove apps: "How WinMend removes a blocked app" and the safe box (Put back) now sit at the top, above your app list, so they're not lost at the bottom.
 - Zero AI now also finds the new Copilot desktop app (the 3.66 GB one in Installed apps) and **Turn off** uninstalls it quietly, with no "Are you sure?" box. If Copilot's files are already gone and its uninstaller breaks, WinMend clears the leftover entry and saves a backup of it first.
