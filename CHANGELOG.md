@@ -1,6 +1,7 @@
 # WinMend changelog
 
 ## Next version (not released yet)
+- Zero AI: Copilot now also checks for the Copilot app. If the settings are off but the app is still installed, it shows "Partly off: app still installed" instead of Off. Found while testing next to O&O ShutUp10.
 - Pop-up windows (Junk files, Pick apps to remove) open in the middle of WinMend instead of the top-left corner.
 - New: Junk files, with its own page in the sidebar and a card at the top of Clean up Windows. Scan shows how much space temp files, Windows Update leftovers, the update sharing cache, error reports, browser caches and the Recycle Bin take. You pick what goes. Your own files are never touched, and files in use are skipped.
 - Fix updates now names the setting it found that blocks updates, in plain words (for example "automatic updates are turned off"), instead of just "Found 1".

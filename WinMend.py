@@ -271,6 +271,31 @@ def reg_get(hive, path, name):
         return None
 
 
+def app_installed(prefix):
+    """True if a Store app (for example "Microsoft.Copilot_") is installed for this user. Reads Windows' own app list, fast."""
+    if not IS_WIN or DEMO:
+        return False
+    try:
+        key = r"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages"
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as k:
+            i = 0
+            while True:
+                name = winreg.EnumKey(k, i)
+                if name.lower().startswith(prefix.lower()):
+                    return True
+                i += 1
+    except OSError:
+        return False
+
+
+def zero_state(name, regs):
+    """Zero AI row status. Copilot also counts its app: settings off but the app still installed is only Partly off."""
+    st = lock_state(regs)
+    if name == "Copilot" and app_installed("Microsoft.Copilot_"):
+        return ("● Partly off: app still installed", GOLD)
+    return st
+
+
 def lock_state(regs):
     """How many of WinMend's own settings for an item are in place.
     WinMend can only see its own settings: a feature turned off in the Settings app or by another tool can still read "Not locked"."""
@@ -2367,7 +2392,7 @@ $o"""
         for name, desc, regs, extra in ZERO_AI:
             self.row(c, name, desc, [lambda f, it=(name, desc, regs, extra): btn(f, "Turn off", lambda: self.zero_one(it), "normal", size=9, pady=4)],
                      "; ".join(f"{h}\\{k}\\{n}={v}" for h, k, n, v in regs) + ("  ·  " + extra if extra else ""),
-                     lock_state(regs))
+                     zero_state(name, regs))
         lbl(p, "Off: WinMend's lock is set. Not locked: WinMend's setting isn't there, though the feature may already be off in Settings. "
                "Turn off adds the lock so big updates are less likely to turn it back on.", 9, SUB, wrap=760).pack(anchor="w", pady=(6, 0))
         r = tk.Frame(p, bg=BG)
