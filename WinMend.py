@@ -2495,6 +2495,24 @@ $o"""
     # ----- Remove apps -----
     def page_apps(self, p):
         self.header(p, "Remove apps", "Removes apps even when Windows blocks their uninstaller. Smart App Control stays on.")
+        self.section(p, "How WinMend removes a blocked app")
+        for n, t, l in [("1", "Use Microsoft's own installer", "If the app was installed as an MSI, Microsoft's signed installer removes it. Smart App Control allows that."),
+                        ("2", "Clean removal", "Closes the app, moves its folder to WinMend's safe box and removes it from the Installed apps list."),
+                        ("3", "Put it back", "Removed apps stay in the safe box. Click 'Put back' to restore them.")]:
+            r = tk.Frame(p, bg=BG, pady=3)
+            r.pack(fill="x")
+            lbl(r, n, 11, ACC, bold=True, width=3).pack(side="left", anchor="n")
+            m = tk.Frame(r, bg=BG)
+            m.pack(side="left")
+            lbl(m, t, 10, bold=True).pack(anchor="w")
+            lbl(m, l, 9, SUB).pack(anchor="w")
+        if os.path.isdir(REMOVED) and os.listdir(REMOVED):
+            self.section(p, "In the safe box")
+            o, c = card(p)
+            o.pack(fill="x")
+            for d in sorted(os.listdir(REMOVED)):
+                self.row(c, d, "Removed by WinMend (click Put back to restore it)", [lambda f, d=d: btn(f, "Put back", lambda: self.put_back(d), "normal", size=9, pady=4)])
+        self.section(p, "Your apps")
         top = tk.Frame(p, bg=BG)
         top.pack(fill="x", pady=(0, 10))
         self.app_filter = getattr(self, "app_filter", tk.StringVar())
@@ -2518,23 +2536,6 @@ $o"""
                          a.get("uninstall"))
             if not shown:
                 lbl(c, "No apps match.", 10, SUB, bg=CARD).pack(anchor="w")
-        self.section(p, "How WinMend removes a blocked app")
-        for n, t, l in [("1", "Use Microsoft's own installer", "If the app was installed as an MSI, Microsoft's signed installer removes it. Smart App Control allows that."),
-                        ("2", "Clean removal", "Closes the app, moves its folder to WinMend's safe box and removes it from the Installed apps list."),
-                        ("3", "Put it back", "Removed apps stay in the safe box. Click 'Put back' to restore them.")]:
-            r = tk.Frame(p, bg=BG, pady=3)
-            r.pack(fill="x")
-            lbl(r, n, 11, ACC, bold=True, width=3).pack(side="left", anchor="n")
-            m = tk.Frame(r, bg=BG)
-            m.pack(side="left")
-            lbl(m, t, 10, bold=True).pack(anchor="w")
-            lbl(m, l, 9, SUB).pack(anchor="w")
-        if os.path.isdir(REMOVED) and os.listdir(REMOVED):
-            self.section(p, "In the safe box")
-            o, c = card(p)
-            o.pack(fill="x")
-            for d in sorted(os.listdir(REMOVED)):
-                self.row(c, d, "Removed by WinMend (click Put back to restore it)", [lambda f, d=d: btn(f, "Put back", lambda: self.put_back(d), "normal", size=9, pady=4)])
 
     def list_apps(self):
         s = (r"$k='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*','HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*';"
