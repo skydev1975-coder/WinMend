@@ -1,6 +1,6 @@
 # WinMend changelog
 
-## Next version (not released yet)
+## 1.3.1 (Dec 28, 2026)
 - Remove apps: "How WinMend removes a blocked app" and the safe box (Put back) now sit at the top, above your app list, so they're not lost at the bottom.
 - Zero AI now also finds the new Copilot desktop app (the 3.66 GB one in Installed apps) and **Turn off** uninstalls it quietly, with no "Are you sure?" box. If Copilot's files are already gone and its uninstaller breaks, WinMend clears the leftover entry and saves a backup of it first.
 - Zero AI: Copilot now also checks for the Copilot app. If the settings are off but the app is still installed, it shows "Partly off: app still installed" instead of Off. Found while testing next to O&O ShutUp10.

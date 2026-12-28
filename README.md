@@ -1,6 +1,6 @@
 # 🛡 WinMend
 
-**[⬇ Download WinMend 1.3.0](https://github.com/skydev1975-coder/WinMend/releases/latest/download/WinMend1.3.0.zip)** · unzip it, then double-click `WinMend.bat`
+**[⬇ Download WinMend 1.3.1](https://github.com/skydev1975-coder/WinMend/releases/latest/download/WinMend1.3.1.zip)** · unzip it, then double-click `WinMend.bat`
 
 **Fix Windows 11 in a few clicks.** Bad updates, broken files, PCs that won't start, BitLocker lock-outs, drives wearing out, AI you didn't ask for. No commands to type.
 
