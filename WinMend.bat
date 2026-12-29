@@ -21,7 +21,7 @@ if not defined PY (
 if not exist "%LOCALAPPDATA%\WinMend\addons.ok" (
   echo.
   echo  First start: installing the free add-ons for the tray icon and Write watch...
-  %PY% -m pip install --quiet --disable-pip-version-check --user pystray pillow psutil
+  %PY% -m pip install --quiet --disable-pip-version-check --user -r "%~dp0requirements.txt"
   if not errorlevel 1 (
     mkdir "%LOCALAPPDATA%\WinMend" 2>nul
     echo ok> "%LOCALAPPDATA%\WinMend\addons.ok"

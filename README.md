@@ -1,10 +1,14 @@
 # 🛡 WinMend
 
-**[⬇ Download WinMend 1.3.1](https://github.com/skydev1975-coder/WinMend/releases/latest/download/WinMend1.3.1.zip)** · unzip it, then double-click `WinMend.bat`
+**[⬇ Download WinMend 1.3.2 (.exe)](https://github.com/skydev1975-coder/WinMend/releases/latest/download/WinMend1.3.2.exe)** · ready to run, nothing to install. Just double-click it.
+
+**[⬇ Download WinMend 1.3.2 (.py zip)](https://github.com/skydev1975-coder/WinMend/releases/latest/download/WinMend1.3.2.zip)** · the readable code. Unzip it, then double-click `WinMend.bat`.
+
+Not sure which? Take the **.exe**. Pick the **.py zip** if you'd rather read every line before you run it. Old 32-bit Windows 10? Use [WinMend1.3.2-32bit.exe](https://github.com/skydev1975-coder/WinMend/releases/latest/download/WinMend1.3.2-32bit.exe).
 
 **Fix Windows 11 in a few clicks.** Bad updates, broken files, PCs that won't start, BitLocker lock-outs, drives wearing out, AI you didn't ask for. No commands to type.
 
-Free and open source. One readable Python file, so you can see exactly what it does.
+Free and open source. One readable Python file, so you can see exactly what it does. The .exe is built from that same file by GitHub, not on anyone's PC.
 
 > **Windows won't start? Your files are probably still there.**
 >
@@ -26,11 +30,14 @@ The same links are always visible in the app: in the left menu, the bottom bar a
 
 ## Start it
 
-1. Download the latest zip from [Releases](https://github.com/skydev1975-coder/WinMend/releases) and unzip it.
-2. Double-click **WinMend.bat**.
-3. Click **Yes** when Windows asks for administrator rights. Repairs need them.
+**With the .exe:** double-click **WinMend1.3.2.exe**, then click **Yes** when Windows asks for administrator rights. Repairs need them. That's it.
 
-No Python yet? WinMend.bat opens the free download page. Install it, tick **Add python.exe to PATH**, then double-click WinMend.bat again. The first start installs three small free add-ons (tray icon and Write watch).
+**With the .py zip:**
+1. Unzip it.
+2. Double-click **WinMend.bat**.
+3. Click **Yes** when Windows asks for administrator rights.
+
+No Python yet? WinMend.bat opens the free download page. Install it, tick **Add python.exe to PATH**, then double-click WinMend.bat again. The first start installs everything else by itself, in one step, from `requirements.txt` (three small free add-ons for the tray icon and Write watch). Doing it by hand? `pip install -r requirements.txt` is all it takes.
 
 ## What it does
 
@@ -105,16 +112,19 @@ If the menu doesn't open by itself (a USB made with an older WinMend): Troublesh
 
 - Every button uses Windows' own tools: DISM, SFC, chkdsk, bcdedit, manage-bde, PowerShell.
 - A restore point is made before every big fix.
-- Settings changes have Undo. Everything is written to the Repair log (`C:\ProgramData\WinMend`).
+- Settings changes have Undo. Everything is written to the Repair log.
+- All of WinMend's files (Repair log, Undo data, backups) are in **Documents › sky_Apps › WinMend**, easy to find and back up. **Export** and **Import** (next to the Repair log) put them all in one .zip, for example to move them to a new PC. Removed apps waiting in the safe box stay in `C:\ProgramData\WinMend\Removed apps`, because they are whole app folders.
 - Nothing is downloaded from strange sites. The only internet use: Windows Update, the update check on GitHub, and the update-bugs list.
 
 **Virus scan (WinMend 1.3.1):** [60 of 61 antivirus engines found nothing](https://www.virustotal.com/gui/file/e0912e98cda97c99dc6cba0677a063a5e366a7f8f99f72b8cfad6eae51c5442b) on VirusTotal, including Microsoft, Kaspersky, Malwarebytes, McAfee, Symantec, Sophos, Avast and AVG.
 
 One engine, Huorong, flags it as "KillWin". That's a false alarm: it reacts to the commands a repair tool has to use, like `bcdedit` and `shutdown /r` for Safe Mode and Recovery, `chkdsk` and `manage-bde` for BitLocker. Each one only runs when you click its button. The full code is in `WinMend.py`, so you can check every line yourself.
 
+**About the .exe:** an .exe made from Python sometimes gets a false alarm from a few antivirus engines, because some bad programs are packed the same way. It's the same WinMend.py inside. Every release lists the SHA-256 fingerprint and a VirusTotal scan of each file, so you can check yours is the original. If you'd rather not trust an .exe, take the .py zip.
+
 ## What WinMend changes on your PC
 
-Nothing runs until you click a button. Every command below is written to the Repair log (`C:\ProgramData\WinMend\Repair log.txt`) with its full output.
+Nothing runs until you click a button. Every command below is written to the Repair log (`Documents\sky_Apps\WinMend\Repair log.txt`) with its full output.
 
 | Button | What it runs | How to undo |
 |---|---|---|

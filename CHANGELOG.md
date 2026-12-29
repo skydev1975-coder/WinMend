@@ -1,6 +1,11 @@
 # WinMend changelog
 
 ## Next version (not released yet)
+- New: **WinMend .exe**, ready to run with nothing to install (64-bit, plus 32-bit for old Windows 10). It's built by GitHub from the same WinMend.py, and the Rescue USB made with it carries WinMend.exe, so no Python is needed there either.
+- New: **requirements.txt**. Everything the .py version needs installs in one step (WinMend.bat does it for you).
+- WinMend's files (Repair log, Undo data, backups) moved to **Documents › sky_Apps › WinMend**, copied over once from the old place. The old copy is kept.
+- New: **Export** and **Import** next to the Repair log: all of WinMend's data in one .zip. Import saves a backup of your current data first.
+- Every release now lists the SHA-256 fingerprint and a VirusTotal scan of each file.
 - README: Zero AI also finds the Copilot app on Windows 10 (seen on a Windows 10 22H2 laptop after end of support).
 - Crash log: app crashes now show the app's real name (and the part that crashed) even when Windows' crash message is missing, instead of "App crash: app". Repair app now says which app to look for.
 

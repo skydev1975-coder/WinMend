@@ -1,0 +1,91 @@
+# Builds WinMend's downloads by itself every time a release is published:
+#   WinMend<version>.zip         the readable .py version (needs Python)
+#   WinMend<version>.exe         ready to run, 64-bit (no Python needed)
+#   WinMend<version>-32bit.exe   ready to run, for old 32-bit Windows 10
+# Every .exe is built from the same WinMend.py that is in this repo.
+# Then it adds the SHA-256 fingerprint and a VirusTotal scan link of every file to the release notes.
+name: Build release files
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        include:
+          - arch: x64
+            suffix: ""
+          - arch: x86
+            suffix: "-32bit"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: ${{ matrix.arch }}
+      - name: Build WinMend.exe
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller -r requirements.txt
+          $v = "${{ github.event.release.tag_name }}".TrimStart("v")
+          pyinstaller --onefile --noconsole --uac-admin --clean --name WinMend --icon WinMend.ico `
+            --hidden-import pystray._win32 `
+            --add-data "WinMend.ico;." --add-data "WinMend.png;." --add-data "rescue.cmd;." `
+            --add-data "copyhelp.cmd;." --add-data "README.md;." WinMend.py
+          Copy-Item dist\WinMend.exe "WinMend$v${{ matrix.suffix }}.exe"
+          gh release upload "${{ github.event.release.tag_name }}" "WinMend$v${{ matrix.suffix }}.exe" --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Build the .py zip
+        if: matrix.arch == 'x64'
+        shell: pwsh
+        run: |
+          $v = "${{ github.event.release.tag_name }}".TrimStart("v")
+          New-Item -ItemType Directory -Force pkg\WinMend | Out-Null
+          Copy-Item CHANGELOG.md,DEVLOG.md,LICENSE,README.md,WinMend.bat,WinMend.ico,WinMend.png,WinMend.py,copyhelp.cmd,rescue.cmd,requirements.txt pkg\WinMend\
+          Compress-Archive -Path pkg\WinMend -DestinationPath "WinMend$v.zip" -Force
+          gh release upload "${{ github.event.release.tag_name }}" "WinMend$v.zip" --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  notes:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fingerprints and virus scans in the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
+          TAG: ${{ github.event.release.tag_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir files && cd files
+          gh release download "$TAG" --repo "$REPO"
+          {
+            echo ""
+            echo "### Files"
+            echo "| File | SHA-256 | Virus scan |"
+            echo "|---|---|---|"
+            for f in *; do
+              h=$(sha256sum "$f" | cut -d' ' -f1)
+              scan="not scanned"
+              if [ -n "$VT_API_KEY" ]; then
+                if curl -sf -H "x-apikey: $VT_API_KEY" -F "file=@$f" https://www.virustotal.com/api/v3/files > /dev/null; then
+                  scan="[VirusTotal](https://www.virustotal.com/gui/file/$h)"
+                fi
+                sleep 16   # free VirusTotal key: 4 uploads a minute
+              fi
+              echo "| $f | \`$h\` | $scan |"
+            done
+          } > ../files.md
+          cd ..
+          gh release view "$TAG" --repo "$REPO" --json body -q .body | sed '/^### Files$/,$d' > notes.md
+          cat files.md >> notes.md
+          gh release edit "$TAG" --repo "$REPO" --notes-file notes.md

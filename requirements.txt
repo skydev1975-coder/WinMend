@@ -1,0 +1,9 @@
+# WinMend - Python add-ons
+# Install everything in one step:  pip install -r requirements.txt
+# (WinMend.bat does this for you the first time it starts.)
+# WinMend itself needs only Python 3 from python.org. These add-ons are optional:
+# without them WinMend still works, you just don't get the extras below.
+
+pystray>=0.19     # the WinMend icon by the clock, with its right-click menu
+Pillow>=10.0      # draws that icon (pystray needs it)
+psutil>=5.9       # Write watch: shows which programs write the most to your SSD

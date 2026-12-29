@@ -18,7 +18,7 @@ if "--rescue" in sys.argv:
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
-VERSION = "1.3.1"
+VERSION = "1.3.2"
 APP = "WinMend"
 
 # ---------- Support and links (shown in the app) ----------
@@ -37,12 +37,65 @@ IS_WIN = os.name == "nt"
 DEMO = (not IS_WIN) or ("--demo" in sys.argv)   # demo: shows the app, runs nothing
 RESCUE = "--rescue" in sys.argv                # the WinMend screen on the Rescue USB
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-DATA = os.path.join(os.environ.get("ProgramData", os.path.expanduser("~")), APP) if IS_WIN else os.path.join(os.path.expanduser("~"), ".winmend")
+# Running as WinMend.exe (made with PyInstaller) or as WinMend.py
+FROZEN = bool(getattr(sys, "frozen", False))
+HERE = getattr(sys, "_MEIPASS", "") if FROZEN else os.path.dirname(os.path.abspath(__file__))   # WinMend's own files (icon, rescue.cmd)
+APP_DIR = os.path.dirname(os.path.abspath(sys.executable)) if FROZEN else HERE                   # the folder WinMend was started from
+
+
+def documents_dir():
+    """The user's real Documents folder (also when Windows moved it, for example to OneDrive)."""
+    if IS_WIN:
+        try:
+            buf = ctypes.create_unicode_buffer(260)
+            if ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, buf) == 0 and buf.value:
+                return buf.value
+        except Exception:
+            pass
+    try:
+        out = subprocess.run(["xdg-user-dir", "DOCUMENTS"], capture_output=True, text=True, timeout=3).stdout.strip()
+        if out and os.path.isdir(out):
+            return out
+    except Exception:
+        pass
+    return os.path.join(os.path.expanduser("~"), "Documents")
+
+
+# Old place (WinMend 1.3.1 and before). The safe box of removed apps stays here: it holds whole app folders.
+OLD_DATA = os.path.join(os.environ.get("ProgramData", os.path.expanduser("~")), APP) if IS_WIN else os.path.join(os.path.expanduser("~"), ".winmend")
+if RESCUE:
+    DATA = OLD_DATA if IS_WIN else os.path.join(os.path.expanduser("~"), ".winmend")
+else:
+    DATA = os.path.join(documents_dir(), "sky_Apps", APP)     # Documents\sky_Apps\WinMend: easy to find and back up
 os.makedirs(DATA, exist_ok=True)
+
+
+def move_old_data():
+    """One time only: copy WinMend's files from the old place to Documents › sky_Apps › WinMend. The old copy is kept."""
+    mark = os.path.join(DATA, "moved from ProgramData.txt")
+    if RESCUE or DATA == OLD_DATA or os.path.exists(mark) or not os.path.isdir(OLD_DATA):
+        return
+    try:
+        for n in os.listdir(OLD_DATA):
+            if n == "Removed apps":
+                continue
+            src, dst = os.path.join(OLD_DATA, n), os.path.join(DATA, n)
+            if os.path.exists(dst):
+                continue
+            if os.path.isdir(src):
+                shutil.copytree(src, dst)
+            else:
+                shutil.copy2(src, dst)
+        with open(mark, "w", encoding="utf-8") as fh:
+            fh.write(f"WinMend copied its files here from {OLD_DATA} on {datetime.date.today()}. The old copy was kept.\n")
+    except Exception:
+        pass
+
+
+move_old_data()
 LOG = os.path.join(DATA, "Repair log.txt")
 UNDO = os.path.join(DATA, "undo.json")
-REMOVED = os.path.join(DATA, "Removed apps")
+REMOVED = os.path.join(OLD_DATA, "Removed apps")
 
 # ---------- Colors ----------
 BG, SIDE, CARD, CARD2, LINE = "#15181d", "#1b1f25", "#222730", "#2a3039", "#2e3440"
@@ -84,9 +137,9 @@ def tell_running_winmend():
 def relaunch_as_admin():
     exe = sys.executable
     w = os.path.join(os.path.dirname(exe), "pythonw.exe")
-    if os.path.exists(w):
+    if not FROZEN and os.path.exists(w):
         exe = w
-    args = " ".join('"%s"' % a for a in [os.path.abspath(__file__)] + sys.argv[1:])
+    args = " ".join('"%s"' % a for a in ([] if FROZEN else [os.path.abspath(__file__)]) + sys.argv[1:])
     r = ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, args, HERE, 1)
     return r > 32
 
@@ -162,8 +215,14 @@ if exist %WINDIR%\System32\wpeinit.exe wpeinit
 rem First the WinMend screen (mouse and buttons). It needs the Python copy on the stick.
 rem If it can't start, or the user closes it, the text menu below opens. Nothing is lost either way.
 set "WMD="
-for %%d in (C D E F G H I J K L M N O P Q R S T U V W Y Z) do if not defined WMD if exist "%%d:\rescue.cmd" if exist "%%d:\WinMend\python\python.exe" set "WMD=%%d:\WinMend"
+for %%d in (C D E F G H I J K L M N O P Q R S T U V W Y Z) do if not defined WMD if exist "%%d:\rescue.cmd" if exist "%%d:\WinMend\WinMend.exe" set "WMD=%%d:\WinMend"
 if defined WMD (
+  echo   Opening the WinMend screen...
+  "%WMD%\WinMend.exe" --rescue
+) else (
+  for %%d in (C D E F G H I J K L M N O P Q R S T U V W Y Z) do if not defined WMD if exist "%%d:\rescue.cmd" if exist "%%d:\WinMend\python\python.exe" set "WMD=%%d:\WinMend"
+)
+if defined WMD if not exist "%WMD%\WinMend.exe" (
   echo   Opening the WinMend screen...
   "%WMD%\python\python.exe" -B "%WMD%\WinMend.py" --rescue
 )
@@ -495,7 +554,7 @@ BOOT = {
 
 # Removes the Copilot app: the Store kind, and the new desktop kind (an MSI).
 # If the MSI uninstall breaks because its files are already gone, WinMend clears the leftover
-# Installed apps entry, after saving a backup of it in C:\ProgramData\WinMend\Backup.
+# Installed apps entry, after saving a backup of it in Documents\sky_Apps\WinMend\Backup.
 COPILOT_REMOVE_PS = r"""
 Get-AppxPackage -AllUsers *Microsoft.Copilot* | Remove-AppxPackage -AllUsers -EA SilentlyContinue
 $k='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*','HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*'
@@ -519,7 +578,7 @@ foreach($a in $left){
     "HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Installer\Products\$pk",
     "HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Installer\Features\$pk",
     "HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Installer\UserData\S-1-5-18\Products\$pk")
-  $bk="$env:ProgramData\WinMend\Backup\Copilot leftovers $(Get-Date -f yyyy-MM-dd_HHmm)"
+  $bk="%BACKUP%\Copilot leftovers $(Get-Date -f yyyy-MM-dd_HHmm)"
   New-Item -ItemType Directory -Force $bk | Out-Null
   $n=0
   foreach($key in $keys){
@@ -532,6 +591,7 @@ foreach($a in $left){
 }
 if(@(& $find).Count -eq 0){ 'Copilot app removed' } else { 'Copilot app is still listed' }
 """
+COPILOT_REMOVE_PS = COPILOT_REMOVE_PS.replace("%BACKUP%", os.path.join(DATA, "Backup"))
 
 
 # Zero AI: each item is (name, plain words, list of registry changes, extra PowerShell or None)
@@ -798,8 +858,13 @@ def copy_winmend_to(root, on_line):
     if os.path.exists(os.path.join(HERE, "copyhelp.cmd")):
         shutil.copy(os.path.join(HERE, "copyhelp.cmd"), os.path.join(root, "copyhelp.cmd"))
         on_line("Copied " + os.path.join(root, "copyhelp.cmd"))
-    copy_python_to(os.path.join(tgt, "python"), on_line)
-    ok = os.path.exists(os.path.join(root, "rescue.cmd")) and os.path.exists(os.path.join(tgt, "WinMend.py"))
+    if FROZEN:
+        # WinMend.exe has Python inside it: copy the .exe itself, no Python needed on this PC
+        shutil.copy(sys.executable, os.path.join(tgt, "WinMend.exe"))
+        on_line("Copied " + os.path.join(tgt, "WinMend.exe"))
+    else:
+        copy_python_to(os.path.join(tgt, "python"), on_line)
+    ok = os.path.exists(os.path.join(root, "rescue.cmd")) and (os.path.exists(os.path.join(tgt, "WinMend.py")) or os.path.exists(os.path.join(tgt, "WinMend.exe")))
     on_line(f"{root}rescue.cmd and {root}WinMend\\ are on the stick" if ok else f"The files did not appear on {root}")
     return ok, ("Added to " + root) if ok else "Copy failed"
 
@@ -1439,7 +1504,11 @@ class WinMend:
         btn(r, "Undo settings", self.undo_all, "normal", size=8, pady=2,
             tip="Puts back every setting WinMend changed (Zero AI, Clean up, update fixes).").pack(side="right")
         btn(r, "Open folder", lambda: os.startfile(DATA) if IS_WIN else None, "normal", size=8, pady=2,
-            tip="Opens the folder with the full Repair log file.").pack(side="right", padx=4)
+            tip="Opens Documents\\sky_Apps\\WinMend: the Repair log, Undo data and backups.").pack(side="right", padx=4)
+        btn(r, "Import", self.import_data, "normal", size=8, pady=2,
+            tip="Loads WinMend data from an Export .zip (for example from your old PC).").pack(side="right")
+        btn(r, "Export", self.export_data, "normal", size=8, pady=2,
+            tip="Saves WinMend's data (Repair log, Undo data, backups) in one .zip.").pack(side="right", padx=4)
         self.logtxt = tk.Text(d, bg="#0f1216", fg="#c9d1da", font=(MONO, 8), relief="flat", wrap="word", insertbackground=TXT)
         self.logtxt.pack(fill="both", expand=True, padx=14, pady=(0, 12))
         self.logtxt.tag_configure("step", foreground=ACC)
@@ -2806,6 +2875,61 @@ $o"""
         lbl(p, "Files in use are skipped and go next time. Never touched: documents, photos, downloads, settings, logins and browser history.",
             9, SUB, wrap=760).pack(anchor="w", pady=(8, 0))
 
+    # ----- Export / Import WinMend's data (Documents\sky_Apps\WinMend) -----
+    def export_data(self):
+        import zipfile
+        f = filedialog.asksaveasfilename(title="Export WinMend data", initialdir=os.path.dirname(DATA),
+                                         initialfile=f"WinMend data {datetime.date.today()}.zip",
+                                         defaultextension=".zip", filetypes=[("Zip file", "*.zip")], parent=self.root)
+        if not f:
+            return
+        try:
+            n = 0
+            with zipfile.ZipFile(f, "w", zipfile.ZIP_DEFLATED) as z:
+                for d, subs, files in os.walk(DATA):
+                    for name in files:
+                        full = os.path.join(d, name)
+                        if os.path.abspath(full) == os.path.abspath(f):
+                            continue
+                        z.write(full, os.path.relpath(full, DATA)); n += 1
+            log(f"Exported WinMend data ({n} files) to {f}")
+            self.toast(f"Exported {n} files to {os.path.basename(f)}")
+        except Exception as e:
+            messagebox.showerror(APP, f"Couldn't export: {e}", parent=self.root)
+
+    def import_data(self):
+        import zipfile
+        f = filedialog.askopenfilename(title="Import WinMend data", initialdir=os.path.dirname(DATA),
+                                       filetypes=[("Zip file", "*.zip")], parent=self.root)
+        if not f:
+            return
+        if not messagebox.askyesno(APP, "Load WinMend data from this file?\nYour current data is saved in a backup first.", parent=self.root):
+            return
+        try:
+            with zipfile.ZipFile(f) as z:
+                names = [m for m in z.namelist() if not m.endswith("/")]
+                bad = [m for m in names if os.path.isabs(m) or ".." in m.replace("\\", "/").split("/")]
+                if bad or not names:
+                    raise ValueError("this isn't a WinMend Export file")
+                bdir = os.path.join(DATA, "Backup")
+                os.makedirs(bdir, exist_ok=True)
+                keep = os.path.join(bdir, f"Before import {datetime.datetime.now():%Y-%m-%d_%H%M}.zip")
+                with zipfile.ZipFile(keep, "w", zipfile.ZIP_DEFLATED) as kz:
+                    for d, subs, files in os.walk(DATA):
+                        for name in files:
+                            full = os.path.join(d, name)
+                            if full != keep:
+                                kz.write(full, os.path.relpath(full, DATA))
+                for m in names:
+                    out = os.path.join(DATA, m)
+                    os.makedirs(os.path.dirname(out), exist_ok=True)
+                    with z.open(m) as src, open(out, "wb") as dst:
+                        shutil.copyfileobj(src, dst)
+            log(f"Imported WinMend data ({len(names)} files) from {f}. Backup of the old data: {keep}")
+            messagebox.showinfo(APP, f"Imported {len(names)} files.\nRestart WinMend to use them.\n\nYour old data is in:\n{keep}", parent=self.root)
+        except Exception as e:
+            messagebox.showerror(APP, f"Couldn't import: {e}", parent=self.root)
+
     def center_on_app(self, w):
         """Open a pop-up window in the middle of WinMend, not in the corner of the screen."""
         w.update_idletasks()
@@ -3429,7 +3553,7 @@ class RescueApp:
         self.cards = {}
         self.win = None
         # The rescue.cmd copied with this WinMend.py first (same version, same option numbers), then the one in the startup image
-        self.rescue = next((f for f in (os.path.join(os.path.dirname(HERE), "rescue.cmd"),
+        self.rescue = next((f for f in (os.path.join(os.path.dirname(APP_DIR), "rescue.cmd"),
                                         os.path.join(os.environ.get("WINDIR", r"X:\Windows"), "System32", "rescue.cmd")) if os.path.exists(f)), None)
         self.build()
         self.refresh()
@@ -3786,7 +3910,7 @@ class RescueWin:
         self.why_go = None
         self.fonts = {}
         # The rescue.cmd copied with this WinMend.py first (same version, same option numbers), then the one in the startup image
-        self.rescue = next((f for f in (os.path.join(os.path.dirname(HERE), "rescue.cmd"),
+        self.rescue = next((f for f in (os.path.join(os.path.dirname(APP_DIR), "rescue.cmd"),
                                         os.path.join(os.environ.get("WINDIR", r"X:\Windows"), "System32", "rescue.cmd")) if os.path.exists(f)), None)
         self.setup_api()
         self.st["win"] = RescueApp.find_win(self)

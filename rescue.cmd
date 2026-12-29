@@ -502,6 +502,7 @@ if defined USB exit /b
 set "S=%~d0"
 if /i not "%S%"=="X:" if exist "%S%\rescue.cmd" set "USB=%S%"
 for %%d in (C D E F G H I J K L M N O P Q R S T U V W Y Z) do if not defined USB if exist "%%d:\WinMend\WinMend.py" set "USB=%%d:"
+for %%d in (C D E F G H I J K L M N O P Q R S T U V W Y Z) do if not defined USB if exist "%%d:\WinMend\WinMend.exe" set "USB=%%d:"
 if defined USB set "LOGF=%USB%\WinMend_rescue_log.txt"
 exit /b
 
